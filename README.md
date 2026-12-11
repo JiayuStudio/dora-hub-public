@@ -12,7 +12,9 @@
 
 [![哆啦中枢公开版主控制台，侧边栏提供模型接入、任务与审核、工具和本机管理入口](Website/media/console.png)](Website/media/console.png)
 
-[看 90 秒宣传片](https://dorahub.jiayustudio.dpdns.org/#trailer) · [看全部 19 个侧边栏入口](https://dorahub.jiayustudio.dpdns.org/#modules)
+[![90 秒宣传片 · Dora 轨道玻璃](Website/media/trailer.png)](https://dorahub.jiayustudio.dpdns.org/#trailer)
+
+[观看新版宣传片](https://dorahub.jiayustudio.dpdns.org/#trailer) · [从 GitHub 下载 MP4](https://github.com/JiayuStudio/dora-hub-public/releases/download/v1.0.1/Dora-Hub-Public-Trailer.mp4) · [看全部 19 个侧边栏入口](https://dorahub.jiayustudio.dpdns.org/#modules)
 
 ## 你能用它做什么
 
