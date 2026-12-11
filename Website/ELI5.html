@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>从一条消息理解哆啦中枢</title><link rel="icon" href="media/dora-logo.png"><link rel="stylesheet" href="guide.css"></head>
+<body><header><a href="index.html"><img src="media/dora-logo.png" width="34" height="34" alt="">Dora Hub Public</a><a href="index.html#modules">返回侧边栏功能</a></header>
+<div class="layout"><nav aria-label="章节目录"><ul>
+<li><a href="#哆啦中枢公开版从发出第一条消息开始"
+id="toc-哆啦中枢公开版从发出第一条消息开始">哆啦中枢公开版，从发出第一条消息开始</a>
+<ul>
+<li><a href="#三分钟理解整条链路"
+id="toc-三分钟理解整条链路">三分钟理解整条链路</a></li>
+<li><a href="#setup" id="toc-setup">先把第一条消息发出去</a>
+<ul>
+<li><a href="#选账号套餐或-api" id="toc-选账号套餐或-api">选账号、套餐或
+API</a></li>
+</ul></li>
+<li><a href="#各个模块怎么用里面怎么搭"
+id="toc-各个模块怎么用里面怎么搭">各个模块怎么用、里面怎么搭</a>
+<ul>
+<li><a href="#控制台首页和-code-plan" id="toc-控制台首页和-code-plan">1.
+控制台、首页和 Code Plan</a></li>
+<li><a href="#codex-side工作区和独立资料"
+id="toc-codex-side工作区和独立资料">2. Codex
+Side、工作区和独立资料</a></li>
+<li><a href="#bridgeapi-本地网关和模型目录"
+id="toc-bridgeapi-本地网关和模型目录">3. Bridge、API
+本地网关和模型目录</a></li>
+<li><a href="#本地模型权重与推理工具" id="toc-本地模型权重与推理工具">4.
+本地模型、权重与推理工具</a></li>
+<li><a href="#审核路由任务和回执" id="toc-审核路由任务和回执">5.
+审核路由、任务和回执</a></li>
+<li><a href="#mcp-和-skills" id="toc-mcp-和-skills">6. MCP 和
+Skills</a></li>
+<li><a href="#openviking连接和记忆" id="toc-openviking连接和记忆">7.
+OpenViking、连接和记忆</a></li>
+<li><a href="#用量性能与调用仪表-和迷你-westworld"
+id="toc-用量性能与调用仪表-和迷你-westworld">8. 用量、性能与调用仪表
+和迷你 Westworld</a></li>
+<li><a href="#mac-applogo-和安装包" id="toc-mac-applogo-和安装包">9. Mac
+App、Logo 和安装包</a></li>
+</ul></li>
+<li><a href="#build" id="toc-build">在自己的 Mac 上构建与验收</a></li>
+<li><a href="#遇到问题先看哪里"
+id="toc-遇到问题先看哪里">遇到问题先看哪里</a></li>
+<li><a href="#从空项目学会搭建的顺序"
+id="toc-从空项目学会搭建的顺序">从空项目学会搭建的顺序</a></li>
+</ul></li>
+</ul></nav><main><h1
+id="哆啦中枢公开版从发出第一条消息开始">哆啦中枢公开版，从发出第一条消息开始</h1>
+<p>一个窗口用来配置和观察，另一个窗口用来跟模型对话。用一句「把苹果、面包和牛奶整理成购物清单」走完整条路，接着就能找到每个模块的代码，以及适合自己动手的小练习。</p>
+<p><a href="index.html#modules">返回侧边栏功能</a></p>
+<h2 id="三分钟理解整条链路">三分钟理解整条链路</h2>
+<pre class="text"><code>你的问题 + 当前工作区规则 + 本轮可用工具
+                   │
+              Codex Side
+                   │ 本机令牌
+              本机 Bridge ──── 调用回执 ──── 浮窗和用量
+                   │ 渠道 API Key
+              你选的模型服务
+                   │ 文字、工具请求、结束状态
+                   └──── 回到 Side，显示并保存到它自己的历史</code></pre>
+<ol type="1">
+<li><strong>你在 Side 输入问题。</strong> Codex 读取此工作区适用的
+<code>AGENTS.md</code> 和当前启用的扩展。<code>AGENTS.md</code>
+像贴在书桌上的工作规则，换一张桌子可以贴一份自己的。</li>
+<li><strong>Side 把这轮要用的东西交给 Bridge。</strong> Side
+用本机令牌证明自己是获准连接的客户端。Bridge 按模型 ID
+找到供应商地址，用该渠道的 API Key 向供应商发请求。</li>
+<li><strong>模型可以边想边送回来。</strong>
+供应商可能每次只发一点文字，这叫流式响应。如果它请求执行工具，Codex
+根据自己的权限运行工具，然后把结果交回模型。若回答断在半路，界面应标出中断，已经收到的文字仍有用。</li>
+<li><strong>Side 显示回答，仪表显示事件。</strong> 会话存进 Side
+的资料目录。另一路回执记录阶段和用量，供浮窗画喷流和曲线。文稿字速随真实输出变化，粒子用自己的时间播完整。</li>
+</ol>
+<p>第三方供应商看到的是 Bridge
+实际发送的请求，里面可能有这轮已经载入的工作区规则、技能内容、工具说明或用户选中的文件片段。网页保存的
+ChatGPT 自定义指令不会由 Bridge 自动从账号下载。给 Side
+写自己的规则，请编辑它自己的工作区 <code>AGENTS.md</code>。</p>
+<h2 id="setup">先把第一条消息发出去</h2>
+<ol type="1">
+<li>安装官方 Codex 桌面应用，然后打开 <strong>Dora Hub
+Public</strong>。公开版面向拥有自己的渠道和扩展的使用者，初次 MCP 与
+Skills 清单均为空。</li>
+<li>进入 <strong>API 渠道</strong>。新增供应商地址、API Key 和模型
+ID，并选择该服务支持的接口。Code Plan
+菜单可打开相应平台官网，也可以在浏览器管理订阅或创建 Key。</li>
+<li>在 <strong>API 本地网关 → 发布模型</strong> 勾选渠道模型。Side
+根据这张清单列出它能用的对话模型。</li>
+<li>进入 <strong>Codex Side → 用 Bridge 打开 Codex
+Side</strong>。首次窗口出现工作区信任提示时，核对它指向公开版的
+<code>Workspace - Side</code>。在 Side
+模型菜单选中刚发布的模型，发送一句合成测试文字。</li>
+<li>确认窗口出现完整文字，再打开额度浮窗看一条线路。使用第三方模型时可以跳过
+ChatGPT 登录，费用由所选 API
+渠道计入。要先练手且免上游费用，可用本文后面的回环冒烟测试。</li>
+</ol>
+<h3 id="选账号套餐或-api">选账号、套餐或 API</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>服务</th>
+<th>凭据与入口</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ChatGPT / Codex</td>
+<td>在官方 Codex 登录 ChatGPT 账号。符合条件的订阅可以直接使用其中的
+Codex 额度。<a href="https://chatgpt.com/auth/login">登录
+ChatGPT</a></td>
+</tr>
+<tr>
+<td>阶跃星辰 Step Plan</td>
+<td>使用对应地区的套餐 Key 和套餐地址。<a
+href="https://platform.stepfun.com/step-plan">国内站</a> · <a
+href="https://platform.stepfun.ai/step-plan">国际站</a></td>
+</tr>
+<tr>
+<td>MiniMax M Plan</td>
+<td>使用对应地区的套餐 Key 和模型服务地址。<a
+href="https://platform.minimax.cn/console/plan">国内站</a> · <a
+href="https://platform.minimax.io/console/plan">国际站</a></td>
+</tr>
+<tr>
+<td>智谱 GLM Coding Plan</td>
+<td>使用智谱套餐凭据与对应协议的套餐地址。<a
+href="https://bigmodel.cn/coding-plan/personal/usage">套餐与额度</a></td>
+</tr>
+<tr>
+<td>DeepSeek</td>
+<td>使用 DeepSeek 开放平台 API Key，服务地址为
+<code>https://api.deepseek.com</code>，用量在供应商按量计费。在「API
+渠道」保存 Key 后刷新模型目录。<a
+href="https://platform.deepseek.com/api_keys">API Key</a> · <a
+href="https://api-docs.deepseek.com/zh-cn/">官方接口文档</a></td>
+</tr>
+</tbody>
+</table>
+<p>官方主窗口和 Codex Side 可以同时打开。用套餐 Key 或 API Key
+的模型在「API 本地网关」发布后，由 Side 选择。</p>
+<h2 id="各个模块怎么用里面怎么搭">各个模块怎么用、里面怎么搭</h2>
+<h3 id="控制台首页和-code-plan">1. 控制台、首页和 Code Plan</h3>
+<p><strong>把它当成遥控面板。</strong>
+左边选功能，右边改设置。首页最多摆七行用量，布局可以拖动。打开 Code Plan
+相当于点保存好的平台官网书签。网页登录会话由浏览器保存，Bridge 的 Key
+在「API 渠道」配置。</p>
+<p><strong>从代码看。</strong> <code>TeamEntry.swift</code>
+是启动入口。<code>SignalConsole.swift</code>
+装配导航和窗口，<code>HomeLayout.swift</code>
+负责额度布局，<code>CodePlanPortal.swift</code>
+保存渠道地址与官网入口的对应关系。练习时可以先做一个只有两页的 SwiftUI
+侧栏，再加一个打开固定网址的按钮。先让切页和链接可用，再接账户读数。<a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamEntry.swift">启动</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/SignalConsole.swift">控制台</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/HomeLayout.swift">首页布局</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/CodePlanPortal.swift">登录链接目录</a></p>
+<h4 id="skins">切换外观</h4>
+<p>主控制台点右上角调色板。原启动器在侧边栏打开，再用顶栏「皮肤」菜单。两处共享保存在本机的外观偏好。默认是
+Dora 轨道玻璃。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>皮肤</th>
+<th>入口</th>
+<th>视觉特征</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dora 轨道玻璃</td>
+<td>主控制台和原启动器</td>
+<td>蓝紫玻璃质感，冷色轮廓和金色点缀。</td>
+</tr>
+<tr>
+<td>SIGNAL 新拟态</td>
+<td>主控制台和原启动器</td>
+<td>随系统浅色或深色显示，使用柔和的立体层次。</td>
+</tr>
+<tr>
+<td>深蓝新拟态</td>
+<td>主控制台和原启动器</td>
+<td>深蓝界面搭配蓝色高亮。</td>
+</tr>
+<tr>
+<td>黑橙新拟态</td>
+<td>主控制台和原启动器</td>
+<td>黑色背景搭配橙色选中状态。</td>
+</tr>
+<tr>
+<td>石墨珊瑚</td>
+<td>主控制台和原启动器</td>
+<td>石墨灰背景搭配珊瑚色强调。</td>
+</tr>
+<tr>
+<td>仪表蓝</td>
+<td>原启动器</td>
+<td>仪表盘风格，控制面板采用刻度与金属边缘。</td>
+</tr>
+<tr>
+<td>马克笔</td>
+<td>原启动器</td>
+<td>纸面底纹与手绘线条。</td>
+</tr>
+</tbody>
+</table>
+<p><strong>从代码看。</strong> <code>TeamSkinPicker</code>
+只保存一个皮肤 ID。各个界面通过 SwiftUI 环境读取同一个
+ID，换用对应的颜色、背景和按钮材质。可以把它想成一套家具换外套，按钮仍在原来的位置。<a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamStyle.swift">外观定义</a></p>
+<h3 id="codex-side工作区和独立资料">2. Codex Side、工作区和独立资料</h3>
+<p><strong>像在一张新书桌上打开同一套工具。</strong>
+官方桌面程序可以同时有多个窗口，Side 为自己指定桌面资料目录、Codex
+配置目录和工作区。公开版的根目录为
+<code>~/Library/Application Support/Dora Hub Public/</code>。主客户端用
+<code>home/.codex</code>，Side 用
+<code>Side/home/.codex</code>，会话工程用
+<code>Workspace - Side/</code>。公开版第一次创建的
+<code>AGENTS.md</code> 是空的。两套窗口仍使用当前 macOS
+用户的文件权限。</p>
+<p><strong>从代码看。</strong> <code>PublicEdition.swift</code>
+定义资料根目录，<code>CodexSide.swift</code>
+创建目录、准备连接配置和本机令牌，并复用已经打开的 Side
+窗口。练习时先用两个临时目录启动两个本地进程，分别写自己的
+<code>history.json</code>。第二个进程只应看到自己的记录。<a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/PublicEdition.swift">公开版资料根</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/CodexSide.swift">Side 启动器</a></p>
+<h3 id="bridgeapi-本地网关和模型目录">3. Bridge、API
+本地网关和模型目录</h3>
+<p><strong>Bridge 是翻译台。</strong>
+一个模型在菜单上有友好的名字，接口接收的是模型 ID。Bridge 根据 ID
+找供应商，核对令牌再用渠道 Key
+请求模型。不同服务发送流的格式可能不同。<code>finish_reason</code> 是
+Chat Completions 里上游说明回复为何结束的字段，<code>[DONE]</code>
+是流结束标记。解析需要等到一个完整消息帧，即使最后一帧到达时缺少换行。</p>
+<p><strong>网关是另一个本机供应窗口。</strong>
+在「发布模型」勾好目录后，需要给其他本机客户端调用时，再按网关页显示的地址和网关令牌配置它们。Side
+也用这份选择决定可显示的模型，但它走自己的本机桥和令牌。</p>
+<p><strong>从代码看。</strong> <code>APIBridge.swift</code>
+接收请求并选择路径，<code>TeamAPITransport.swift</code>
+负责渠道传输，<code>ChatStream.swift</code> 读取 Chat Completions
+的流，<code>TeamGatewaySettings.swift</code>
+改变发布目录。练习用一个只在本机监听的服务返回固定的
+<code>hello</code>，再逐步加令牌、两个模型 ID
+和两个先后到达的响应帧。最后尝试让第二帧没有换行，验证仍能完成。<a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/APIBridge.swift">桥</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamAPITransport.swift">渠道传输</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/ChatStream.swift">流解析</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamGatewaySettings.swift">模型发布规则</a></p>
+<h3 id="本地模型权重与推理工具">4. 本地模型、权重与推理工具</h3>
+<p><strong>权重像一份用来回答的超大资料本，运行时负责读它。</strong>
+到「本地模型」看模型是否已下载、校验和是否正确、是否已加载。可选择本机的
+<code>llama-server</code> 或 LM Studio 的
+<code>lms</code>。下载成功表示文件到齐，加载成功表示相应的运行时已经准备好做推理。公开版起始提供下载项目的目录，模型权重由使用者按需下载。</p>
+<p><strong>从代码看。</strong> Swift 页面把用户动作交给
+Python，<code>dora_models.py</code>
+负责查看权重、下载进度和本机工具。<code>signal_local.py</code>
+是本地审核推理的一部分。初学练习可用一个几 KB
+文件模拟权重，显示文件缺失、已下载、校验失败，再用一个假运行时表示已加载。<a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/DoraLocalModelsView.swift">本地模型页</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Review/dora_models.py">模型管理</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Review/signal_local.py">本地推理</a></p>
+<h3 id="审核路由任务和回执">5. 审核路由、任务和回执</h3>
+<p><strong>像把作业交给负责的审阅人。</strong>
+先说明目标、要检查的资源和成功条件，再选择运行方式、角色、模型与工具。预检通过后才按该任务约定执行。线上、混合、离线的差别在于本次任务可以用到什么模型和资源。回执用来追踪哪一步做了什么。</p>
+<p><strong>从代码看。</strong> 审核页面调用
+<code>ReviewRPC.swift</code>，Python 的
+<code>reviewctl.py</code>、<code>signal_engine.py</code> 和
+<code>store.py</code> 分别提供命令入口、执行流程和状态存储。练习用一个
+JSON
+文件描述任务和资源，先只实现“等待、执行、完成”三个状态，再加策略选择和可追踪的回执。<a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/SignalReviewStudio.swift">审核页面</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/ReviewRPC.swift">审核调用</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Review/signal_engine.py">执行流程</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Review/store.py">状态</a></p>
+<h3 id="mcp-和-skills">6. MCP 和 Skills</h3>
+<p><strong>MCP 提供工具，Skill 提供做法。</strong> 例如 MCP
+返回一段音频测出来的时长，Skill
+可以写明先核对文件名、再执行时长工具、最后按分秒整理。同一个 Skill
+可以写下很多步骤，只有已配置且获准运行的工具才能执行。打开「MCP 与
+Skills」，先选择主客户端或 Side，再导入 MCP JSON 或含
+<code>SKILL.md</code> 的文件夹，重新打开对应客户端应用更新。导入到 Side
+的条目从 Side 查看。</p>
+<p><strong>从代码看。</strong> <code>DoraMCPView.swift</code>
+接收用户选择，<code>MCP/broker.py</code> 把配置写到那个客户端的
+<code>config.toml</code>，或复制技能文件夹。MCP 支持 stdio 和可流式 HTTP
+两类连接。stdio 的小工具可从标准输入读请求、在标准输出回一条 JSON；Skill
+可以先用一句简单的整理要求体验。<a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/DoraMCPView.swift">扩展页面</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 MCP/broker.py">导入实现</a> · <a
+href="../Tests/extensions.py">可复跑验收</a></p>
+<h3 id="openviking连接和记忆">7. OpenViking、连接和记忆</h3>
+<p><strong>像一册可以检索的参考笔记。</strong>
+新安装是空连接。需要时在「OpenViking」导入自己的本机连接配置。可选 HTTP
+日志用于 性能与调用仪表 统计调用，启停管理可另选
+LaunchAgent。自动读写和第三方模型记忆召回默认关闭。启用之后，符合配置的当前任务可以检索既有资料，并按规则保存新条目。</p>
+<p><strong>从代码看。</strong> <code>DoraVikingView.swift</code>
+负责连接和管理，<code>signal_memory.py</code>、<code>signal_memory_auto.py</code>
+管理检索与自动记忆，<code>SignalMemoryBridge.swift</code>
+判断何时把检索结果加入请求。练习可用本机临时服务先返回一条模拟笔记，依次测试未连接、已连、允许检索、切换连接四个状态。<a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/DoraVikingView.swift">连接界面</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Review/signal_memory.py">记忆入口</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/SignalMemoryBridge.swift">请求上下文</a> · <a
+href="../Tests/public_openviking.py">连接验收</a></p>
+<h3 id="用量性能与调用仪表-和迷你-westworld">8. 用量、性能与调用仪表
+和迷你 Westworld</h3>
+<p><strong>仪表读取已经观测到的数据。</strong> 用量页看记录的 Tokens
+与额度。CPU、内存等卡片读本机状态。MCP 统计公开版主客户端及 Side
+的工具回执，OpenViking
+调用数取决于选用的日志。一个操作可能对应多个回执。Westworld
+把请求、回复与工具活动画成粒子，沿着会话各自的通道飞向目标。</p>
+<p><strong>从代码看。</strong>
+浮窗读到新事件时，给每个喷流保存一份飞行路径和发射时间。绘图只用“现在时间减去发射时间”计算粒子位置。对话结束后只停止补发，已经在空中的粒子还有自己的落点、尾迹和消散时间。流式传输如果持续很久，该线路会按节奏发新的一束，已有粒子不回到起点。练习先在画布上给两个端点，给粒子发射时间、抵达时间和尾迹长度。分别模拟
+80 毫秒就结束的请求和 5 秒流式请求，观察两种情况下粒子是否都到站。<a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamEmbeddedWestworld.swift">事件转动画信号</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamActivityJet.swift">粒子与生命周期</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamActivityFlow.swift">画布和补发</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/DoraCallActivity.swift">调用统计</a></p>
+<h3 id="mac-applogo-和安装包">9. Mac App、Logo 和安装包</h3>
+<p><strong>把程序装进带说明的盒子。</strong> <code>.app</code>
+目录包含可执行文件、图片和写着版本的
+<code>Info.plist</code>。<code>.icns</code> 给 Finder、Dock
+及系统不同尺寸使用。PNG 给控制台使用。发布预览也直接引用同一份控制台
+PNG。DMG 是装着 <code>.app</code> 的磁盘映像，可以拖放安装。源码 ZIP
+用来查看或重新编译，里面只放代码、构建说明、品牌与文档等项目文件。</p>
+<p><strong>从代码看。</strong> <code>Scripts/build.sh</code> 编译 Swift
+主程序、桥和辅助程序，复制 Python
+模块与资源，再从内往外签名。<code>Scripts/package-dmg.sh</code>
+生成安装包，<code>Scripts/distribute.py</code>
+生成源码包。练习时只换一张 Logo，观察构建后的
+<code>Contents/Resources/</code>。核验必须同时看图标文件、系统显示和应用内标识。<a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Resources/Info.plist">版本表</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Scripts/build.sh">构建</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Scripts/package-dmg.sh">安装包</a> · <a
+href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Scripts/distribute.py">源码归档</a></p>
+<h2 id="build">在自己的 Mac 上构建与验收</h2>
+<p>安装 Apple 独立命令行工具及 Python 3。构建在 macOS
+上运行。额外安装的官方 Codex 桌面程序用于 Side
+实测，本地模型需要相应推理工具和权重。公开版安装包面向 Apple
+Silicon、macOS 14 或以上，使用本机签名，尚未经 Apple
+公证。若系统拦截来源不明的安装包，可以从可信的源码重新构建。</p>
+<p>解开源码包后，在终端进入含有 <code>Scripts/</code>
+的目录，依次运行。</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> Scripts/build.sh</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">open</span> <span class="st">&#39;.build/Dora Hub Public.app&#39;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> Tests/smoke.py <span class="st">&#39;.build/Dora Hub Public.app&#39;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> Tests/smoke.py <span class="st">&#39;.build/Dora Hub Public.app&#39;</span> <span class="at">--desktop</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> Tests/extensions.py</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> Tests/public_openviking.py</span></code></pre></div>
+<p>第一条把程序组装到
+<code>.build/</code>。冒烟测试用本机模拟上游给桥发一个请求。<code>--desktop</code>
+还会启动临时官方桌面并核对
+Side、真实工具回传与历史。这些测试用自己的临时资料和回环网络，不需要填真实
+API Key。扩展测试可加 <code>--codex</code> 加上官方 CLI
+路径，验证官方运行时实际发现和加载的条目。</p>
+<p>需要生成本机安装包和源码包时，可以运行：</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> Scripts/package-dmg.sh <span class="st">&#39;.build/Dora Hub Public.app&#39;</span> /tmp/DoraHubPublic.dmg</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> Scripts/distribute.py /tmp/DoraHubPublic-source.zip</span></code></pre></div>
+<p>修改说明文档时编辑 <code>Docs/ELI5.md</code>。更新阅读版时，在另装
+Pandoc 的环境运行 <code>bash Scripts/render-guide.sh</code>。App
+的构建过程不依赖 Pandoc。</p>
+<h2 id="遇到问题先看哪里">遇到问题先看哪里</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>看见的情况</th>
+<th>先查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Side 里没有所选模型</td>
+<td>「API 渠道」的地址、模型 ID、接口和 Key 是否齐全，「API
+本地网关」是否勾选发布该模型</td>
+</tr>
+<tr>
+<td>供应商网页可以登录，消息仍报错</td>
+<td>查询渠道请求回执中的状态码。<code>401</code> 通常先核 Key
+与地址，<code>429</code> 再查供应商额度或限流</td>
+</tr>
+<tr>
+<td>回答显示到一半</td>
+<td>先查桥记录的 HTTP
+状态和流结束类型。终止回执不完整时，保留已有文字，等确认后再由原对话继续</td>
+</tr>
+<tr>
+<td>MCP 或 Skill 导入后找不到</td>
+<td>确认当前使用的是公开版主客户端或公开版 Side
+中你刚选择的那一套，再重新打开该客户端</td>
+</tr>
+<tr>
+<td>OpenViking 一直是空</td>
+<td>确认显式导入了自己的连接。观察调用计数还需要对应日志，开启自动读写也有独立开关</td>
+</tr>
+<tr>
+<td>本地模型已下载但不能回答</td>
+<td>确认运行时、所选模型格式及加载状态。用小权重先测试一条短请求</td>
+</tr>
+</tbody>
+</table>
+<h2 id="从空项目学会搭建的顺序">从空项目学会搭建的顺序</h2>
+<ol type="1">
+<li><strong>画一张能显示状态的窗口。</strong>
+用写死的事件测试导航和空列表，确认每个按钮都有明确效果。</li>
+<li><strong>让一个本机请求往返。</strong> 先固定回答，再增加令牌、模型
+ID、流式分段和断流处理。</li>
+<li><strong>为两个窗口分开保存。</strong>
+先验证对话和配置互不可见，再接独立的工具与技能加载。</li>
+<li><strong>把执行状态送回界面。</strong>
+先记录请求、完成、失败，再让仪表根据回执计数。粒子时间单独推进直到抵达端口。</li>
+<li><strong>最后加复杂模块。</strong>
+先接只读的本地模型状态，再接审核、记忆和可选工具。每新增一个连接都能用本机模拟服务先验收。</li>
+<li><strong>打包并从成品重来一次。</strong>
+从空目录解压源码、运行编译、打开生成的应用，再从 DMG 读回 App
+版本和图标。先做一次短消息和一次长响应，观察报告与画面。</li>
+</ol></main></div></body></html>

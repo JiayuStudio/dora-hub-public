@@ -1,0 +1,40 @@
+[
+  {
+    "repo": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+    "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
+    "file": "Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+    "bytes": 7673194848,
+    "sha256": "84496171ca79d4d33fb45612a2afd8303ec494baf916281023b7dc9cb3b3b9fa",
+    "family": "bonsai"
+  },
+  {
+    "repo": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+    "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
+    "file": "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf",
+    "bytes": 629246976,
+    "sha256": "6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903",
+    "family": "projector"
+  },
+  {
+    "repo": "ibm-granite/granite-4.2-8b-GGUF",
+    "revision": "40810e10af3567962da08f06a982d795f4238bd5",
+    "file": "granite-4.2-8b-Q4_K_M.gguf",
+    "bytes": 5347917952,
+    "sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+    "family": "granite",
+    "codex": {
+      "id": "signal/local/granite",
+      "name": "Granite 4.2 8B · 本机离线",
+      "contextWindow": 12288,
+      "maxOutput": 1024
+    }
+  },
+  {
+    "repo": "google/gemma-4-12B-it-qat-q4_0-gguf",
+    "revision": "29d097773436b69ff9feafd636ab4cf873786537",
+    "file": "gemma-4-12b-it-qat-q4_0.gguf",
+    "bytes": 6975879296,
+    "sha256": "93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b",
+    "family": "gemma"
+  }
+]

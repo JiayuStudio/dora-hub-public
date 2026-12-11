@@ -1,0 +1,18 @@
+name: 功能建议
+description: 描述希望完成的操作及使用场景
+title: "[Feature] "
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: 使用场景
+      description: 你想完成什么，目前在哪一步遇到困难？
+    validations:
+      required: true
+  - type: textarea
+    id: desired
+    attributes:
+      label: 希望的行为
+      description: 可以附入口名称、操作步骤或脱敏后的示意图。
+    validations:
+      required: true

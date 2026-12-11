@@ -1,0 +1,36 @@
+name: 报告问题
+description: 提供可复现的操作步骤和运行环境
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: 应用与系统版本
+      placeholder: "Dora Hub 1.0.1，macOS 14.7，Apple Silicon"
+    validations:
+      required: true
+  - type: input
+    id: area
+    attributes:
+      label: 功能入口与运行模式
+      placeholder: "Codex Side，Hybrid"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 写出从打开应用到出现问题的最短操作顺序。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 实际结果与预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 回执或截图
+      description: 提交前请移除账号、API Key、完整请求、私有文件和本机路径。

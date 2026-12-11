@@ -1,0 +1,4 @@
+module CZstd [system] {
+  header "zstd.h"
+  export *
+}
