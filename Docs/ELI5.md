@@ -143,7 +143,7 @@ DeepSeek 可作为独立的官方按量 API 渠道。使用官网申请的 API K
 
 ## 在自己的 Mac 上构建与验收 {#build}
 
-安装 Apple 独立命令行工具及 Python 3。构建在 macOS 上运行。额外安装的官方 Codex 桌面程序用于多开 Codex 实测，本地模型需要相应推理工具和权重。公开版安装包面向 Apple Silicon、macOS 14 或以上，使用本机签名，尚未经 Apple 公证。若系统拦截来源不明的安装包，可以从可信的源码重新构建。
+安装 Apple 独立命令行工具及 Python 3。构建在 macOS 上运行。额外安装的官方 Codex 桌面程序用于多开 Codex 实测，本地模型需要相应推理工具和权重。公开版安装包分别提供 Apple Silicon 与 Intel 版本，均需 macOS 14 或以上，使用本机签名，尚未经 Apple 公证。若系统拦截来源不明的安装包，可以从可信的源码重新构建。
 
 解开源码包后，在终端进入含有 `Scripts/` 的目录，依次运行。
 

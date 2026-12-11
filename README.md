@@ -12,7 +12,7 @@
 
 **多开 Codex** 可与官方主窗口并行，拥有独立会话、设置、扩展和工作区。 [启动方法](https://dorahub.jiayustudio.dpdns.org/ELI5.html#multi-codex)
 
-**v1.0.1** · **macOS 14+** · **Apple Silicon**
+**v1.0.1** · **macOS 14+** · **Apple Silicon / Intel**
 
 [项目主页](https://dorahub.jiayustudio.dpdns.org/) · [Releases 与安装包](https://github.com/JiayuStudio/dora-hub-public/releases/tag/v1.0.1) · [零基础使用与构建](Docs/ELI5.md) · [更新日志](CHANGELOG.md) · [问题反馈](https://github.com/JiayuStudio/dora-hub-public/issues)
 
@@ -42,14 +42,16 @@
 | Release 资产 | 用途 |
 | --- | --- |
 | `Dora-Hub-Public-1.0.1-arm64.dmg` | Apple Silicon 拖放安装包 |
+| `Dora-Hub-Public-1.0.1-x86_64.dmg` | Intel 拖放安装包，需 macOS 14 或更高版本 |
+| `SHA256SUMS-intel.txt` | Intel 安装包的 SHA-256 校验值 |
 | `Dora-Hub-Public-1.0.1-source.zip` | 可独立构建的源码归档 |
 | `SHA256SUMS.txt` | 安装包与源码归档的 SHA-256 校验清单 |
 
 单独上传的源码 ZIP 提供构建所需的代码、依赖与说明。GitHub 自动生成的 `Source code (zip)` 是版本标签对应的完整仓库快照，含站点素材与本 README 中的界面截图。
 
-从 [v1.0.1](https://github.com/JiayuStudio/dora-hub-public/releases/tag/v1.0.1) 取得相应的文件。若要核验，将校验清单和已下载的资产放在同一目录，运行 `shasum -a 256 -c --ignore-missing SHA256SUMS.txt`。双击 DMG，将 **Dora Hub Public.app** 拖入「应用程序」，弹出磁盘映像，再从「应用程序」打开。
+从 [v1.0.1](https://github.com/JiayuStudio/dora-hub-public/releases/tag/v1.0.1) 取得相应的文件。若要核验，将校验清单和已下载的资产放在同一目录，Apple Silicon 和源码包运行 `shasum -a 256 -c --ignore-missing SHA256SUMS.txt`，Intel 版运行 `shasum -a 256 -c SHA256SUMS-intel.txt`。双击 DMG，将 **Dora Hub Public.app** 拖入「应用程序」，弹出磁盘映像，再从「应用程序」打开。
 
-提供的 DMG 面向 Apple Silicon 和 macOS 14 或更高版本。当前构建使用本机临时签名，尚未经 Apple 公证。若系统拦截，建议从可信源码按下文构建。多开 Codex 依赖独立安装的官方 Codex 桌面客户端，审核、扩展管理和本地模型管理需要 Python 3，实际离线推理还需要兼容权重与运行时。
+请按 Mac 的处理器选择安装包。Apple Silicon 和 Intel 版均需要 macOS 14 或更高版本。当前构建使用本机临时签名，尚未经 Apple 公证。若系统拦截，建议从可信源码按下文构建。多开 Codex 依赖独立安装的官方 Codex 桌面客户端，审核、扩展管理和本地模型管理需要 Python 3，实际离线推理还需要兼容权重与运行时。
 
 ## 快速上手
 
