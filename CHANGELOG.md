@@ -6,8 +6,8 @@
 
 ### 模型与客户端
 
-- 支持官方 Codex 与独立 Codex Side 并行。Side 有自己的配置、会话、工作区与 `AGENTS.md`。
-- 从 API 渠道刷新模型，在本地网关选择要发布的模型，再从 Side 选择。
+- 支持官方主窗口与多开 Codex 并行。多开 Codex 有自己的配置、会话、工作区与 `AGENTS.md`。
+- 从 API 渠道刷新模型，在本地网关选择要发布的模型，再从多开 Codex 选择。
 - 本地模型页提供离线权重目录、下载、校验、加载状态与本机运行时连接。
 
 ### 控制台与观察
@@ -19,7 +19,7 @@
 
 ### 扩展与审核
 
-- 主客户端与 Side 的 MCP、Skills 由用户分别导入。OpenViking 由用户按需连接。
+- 主客户端与多开 Codex 的 MCP、Skills 由用户分别导入。OpenViking 由用户按需连接。
 - 审核路由按角色、模型、权限与运行方式配置，执行状态和回执可在任务页查看。
 
 [首发说明与下载](https://github.com/JiayuStudio/dora-hub-public/releases/tag/v1.0.1) · [使用与构建指南](Docs/ELI5.md)

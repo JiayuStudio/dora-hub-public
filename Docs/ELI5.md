@@ -1,49 +1,71 @@
 # 哆啦中枢公开版，从发出第一条消息开始
 
-一个窗口用来配置和观察，另一个窗口用来跟模型对话。用一句「把苹果、面包和牛奶整理成购物清单」走完整条路，接着就能找到每个模块的代码，以及适合自己动手的小练习。
+先选你要完成的事。可以在官方 Codex 窗口内切换账号，可以把其他 AI Plan 接给多开 Codex，也可以把已配置的渠道模型发布给同一台 Mac 上的其他 Agent。
 
-[返回发布预览](index.html)
+[返回首页](index.html)
 
-## 三分钟理解整条链路
+## 快速开始 {#setup}
+
+安装官方 Codex 桌面应用后打开 Dora Hub Public。账号和云端渠道配置使用 Online 或 Hybrid 模式。首次安装时，MCP 与 Skills 清单为空。
+
+### 像选模型一样切换官方 Codex 账号 {#official-accounts}
+
+1. 打开哆啦中枢的「账号管理」。如果官方 Codex 已登录，可从账号管理菜单选「保存当前官方登录」。
+2. 在同一菜单选择「添加官方账号…」，为要添加的账号填一个备注，再用「网页登录」或「设备码登录」在 OpenAI 的官方授权页登录。按需重复添加。
+3. 从哆啦中枢点「用 Team 启动 Codex」。在打开的官方 Codex 窗口里展开模型菜单。主账号的可用模型可按原模型名显示，其余账号的固定线路以「账号标签·模型」显示。
+4. 选择账号对应的模型后发送下一条消息。当前会话可以继续，下一轮请求使用这次选定账号的模型权限和订阅额度。发出下一条消息前，也可以再切回另一个账号。模型可用范围以所选账号权限为准。
+
+如果你想让同一模型按账号顺序轮换，可在「Auto 账号顺序…」配置参与账号。明确选中某个账号标签时，该线路固定使用所选账号。
+
+### 接入其他 AI Plan {#ai-plans}
+
+| 服务 | 需要准备 |
+| --- | --- |
+| 阶跃星辰 Step Plan | 对应地区的套餐 Key 和套餐地址。[国内站](https://platform.stepfun.com/step-plan) · [国际站](https://platform.stepfun.ai/step-plan) |
+| MiniMax M Plan | 对应地区的套餐 Key 和模型服务地址。[国内站](https://platform.minimax.cn/console/plan) · [国际站](https://platform.minimax.io/console/plan) |
+| 智谱 GLM Coding Plan | 智谱套餐 Key 和所选协议对应的套餐地址。[套餐与额度](https://bigmodel.cn/coding-plan/personal/usage) |
+
+1. 在供应商官网获取套餐 Key、接口地址和有权使用的模型 ID。网关页面的「Code Plan 登录」可打开供应商官网。
+2. 在哆啦中枢的「API 渠道」选对应渠道或「新增 API」。填入套餐地址与 Key，选择渠道支持的接口，保存后刷新或手动添加模型。
+3. 在「API 本地网关 → 发布模型」勾选要用的模型。接着可打开[多开 Codex](#multi-codex)，或把同一份已发布的渠道模型[接给本机 Agent](#local-gateway)。
+
+DeepSeek 可作为独立的官方按量 API 渠道。使用官网申请的 API Key，地址为 `https://api.deepseek.com`，费用由 DeepSeek 按用量结算。[申请 API Key](https://platform.deepseek.com/api_keys) · [DeepSeek 接口文档](https://api-docs.deepseek.com/zh-cn/)
+
+### 把本地网关接给其他 Agent {#local-gateway}
+
+1. 在哆啦中枢的「API 本地网关」勾选「发布模型」里所需的渠道模型，并打开「允许本机 Agent 接入」。等待状态显示「运行中」。
+2. 点「复制 Base URL」和「复制本机密钥」。网关默认使用 `http://127.0.0.1:17649/v1`。地址和密钥以应用当下显示的为准。
+3. 在**同一台 Mac** 上的 Agent 添加自定义 API 供应商。把网关地址填到 Base URL，把本机网关专用密钥填到 API Key。选择该模型和客户端都支持的接口，例如 OpenAI Chat Completions。
+4. 刷新客户端的模型列表。当它请求 `GET /v1/models` 时，网关列出已发布的模型。若要手动添加，使用列表中的完整模型 ID，然后在客户端选择该模型发送一句测试消息。测试对话依所选渠道计入用量。
+
+网关只在本机回环地址监听，导出的是你在「发布模型」勾选的渠道模型。官方 Codex 账号线路供官方 Codex 窗口内选择。Agent 使用网关专用密钥，哆啦中枢在本机保存并使用上游渠道密钥。
+
+### 打开多开 Codex {#multi-codex}
+
+1. 先在「API 本地网关 → 发布模型」勾选所需的渠道模型。
+2. 在公开版 1.0.1，入口在侧栏的「Codex Side」，打开后点「用 Bridge 打开 Codex Side」。首次遇到工作区信任提示时，核对其指向公开版的 `Workspace - Side`。
+3. 在新窗口的模型菜单选中刚发布的对话模型并发一条消息。多开 Codex 可与已登录的官方主窗口同时运行，并各自保存会话和工作区配置。
+
+## 一条消息经过哪里 {#三分钟理解整条链路}
 
 ```text
 你的问题 + 当前工作区规则 + 本轮可用工具
                    │
-              Codex Side
+              多开 Codex
                    │ 本机令牌
               本机 Bridge ──── 调用回执 ──── 浮窗和用量
                    │ 渠道 API Key
               你选的模型服务
                    │ 文字、工具请求、结束状态
-                   └──── 回到 Side，显示并保存到它自己的历史
+                   └──── 回到多开 Codex 的会话
 ```
 
-1. **你在 Side 输入问题。** Codex 读取此工作区适用的 `AGENTS.md` 和当前启用的扩展。`AGENTS.md` 像贴在书桌上的工作规则，换一张桌子可以贴一份自己的。
-2. **Side 把这轮要用的东西交给 Bridge。** Side 用本机令牌证明自己是获准连接的客户端。Bridge 按模型 ID 找到供应商地址，用该渠道的 API Key 向供应商发请求。
-3. **模型可以边想边送回来。** 供应商可能每次只发一点文字，这叫流式响应。如果它请求执行工具，Codex 根据自己的权限运行工具，然后把结果交回模型。若回答断在半路，界面应标出中断，已经收到的文字仍有用。
-4. **Side 显示回答，仪表显示事件。** 会话存进 Side 的资料目录。另一路回执记录阶段和用量，供浮窗画喷流和曲线。文稿字速随真实输出变化，粒子用自己的时间播完整。
+1. **多开 Codex 读取本轮的工作区配置。** 当前的 `AGENTS.md` 和启用的扩展会为本轮请求提供上下文。
+2. **Bridge 找到所选模型的服务地址。** 多开 Codex 先用本机令牌连接 Bridge。Bridge 根据模型 ID 找到供应商，用该渠道的 API Key 发出请求。
+3. **模型逐段返回文字。** 供应商可以把答案分成小段发送，这叫流式响应。如果模型提出工具请求，Codex 按当前权限处理。
+4. **会话与浮窗分别更新。** 回复存进多开 Codex 的资料目录。调用回执记录阶段和用量，供浮窗呈现喷流和曲线。
 
-第三方供应商看到的是 Bridge 实际发送的请求，里面可能有这轮已经载入的工作区规则、技能内容、工具说明或用户选中的文件片段。网页保存的 ChatGPT 自定义指令不会由 Bridge 自动从账号下载。给 Side 写自己的规则，请编辑它自己的工作区 `AGENTS.md`。
-
-## 先把第一条消息发出去 {#setup}
-
-1. 安装官方 Codex 桌面应用，然后打开 **Dora Hub Public**。公开版面向拥有自己的渠道和扩展的使用者，初次 MCP 与 Skills 清单均为空。
-2. 进入 **API 渠道**。新增供应商地址、API Key 和模型 ID，并选择该服务支持的接口。Code Plan 菜单可打开相应平台官网，也可以在浏览器管理订阅或创建 Key。
-3. 在 **API 本地网关 → 发布模型** 勾选渠道模型。Side 根据这张清单列出它能用的对话模型。
-4. 进入 **Codex Side → 用 Bridge 打开 Codex Side**。首次窗口出现工作区信任提示时，核对它指向公开版的 `Workspace - Side`。在 Side 模型菜单选中刚发布的模型，发送一句合成测试文字。
-5. 确认窗口出现完整文字，再打开额度浮窗看一条线路。使用第三方模型时可以跳过 ChatGPT 登录，费用由所选 API 渠道计入。要先练手且免上游费用，可用本文后面的回环冒烟测试。
-
-### 选账号、套餐或 API
-
-| 服务 | 凭据与入口 |
-| --- | --- |
-| ChatGPT / Codex | 在官方 Codex 登录 ChatGPT 账号。符合条件的订阅可以直接使用其中的 Codex 额度。[登录 ChatGPT](https://chatgpt.com/auth/login) |
-| 阶跃星辰 Step Plan | 使用对应地区的套餐 Key 和套餐地址。[国内站](https://platform.stepfun.com/step-plan) · [国际站](https://platform.stepfun.ai/step-plan) |
-| MiniMax M Plan | 使用对应地区的套餐 Key 和模型服务地址。[国内站](https://platform.minimax.cn/console/plan) · [国际站](https://platform.minimax.io/console/plan) |
-| 智谱 GLM Coding Plan | 使用智谱套餐凭据与对应协议的套餐地址。[套餐与额度](https://bigmodel.cn/coding-plan/personal/usage) |
-| DeepSeek | 使用 DeepSeek 开放平台 API Key，服务地址为 `https://api.deepseek.com`，用量在供应商按量计费。在「API 渠道」保存 Key 后刷新模型目录。[API Key](https://platform.deepseek.com/api_keys) · [官方接口文档](https://api-docs.deepseek.com/zh-cn/) |
-
-官方主窗口和 Codex Side 可以同时打开。用套餐 Key 或 API Key 的模型在「API 本地网关」发布后，由 Side 选择。
+第三方供应商收到的是 Bridge 发出的实际请求，其中可能包含本轮载入的工作区规则、工具说明和已选文件片段。网页版 ChatGPT 的自定义指令由该产品账户管理。给多开 Codex 写自己的规则，请编辑该工作区的 `AGENTS.md`。
 
 ## 各个模块怎么用、里面怎么搭
 
@@ -69,17 +91,17 @@
 
 **从代码看。** `TeamSkinPicker` 只保存一个皮肤 ID。各个界面通过 SwiftUI 环境读取同一个 ID，换用对应的颜色、背景和按钮材质。可以把它想成一套家具换外套，按钮仍在原来的位置。[外观定义](../Sources/TeamStyle.swift)
 
-### 2. Codex Side、工作区和独立资料
+### 2. 多开 Codex、工作区和独立资料 {#codex-side工作区和独立资料}
 
-**像在一张新书桌上打开同一套工具。** 官方桌面程序可以同时有多个窗口，Side 为自己指定桌面资料目录、Codex 配置目录和工作区。公开版的根目录为 `~/Library/Application Support/Dora Hub Public/`。主客户端用 `home/.codex`，Side 用 `Side/home/.codex`，会话工程用 `Workspace - Side/`。公开版第一次创建的 `AGENTS.md` 是空的。两套窗口仍使用当前 macOS 用户的文件权限。
+**像在一张新书桌上打开同一套工具。** 官方桌面程序可以同时有多个窗口，多开 Codex 有自己的桌面资料目录、Codex 配置目录和工作区。公开版的根目录为 `~/Library/Application Support/Dora Hub Public/`。主客户端用 `home/.codex`，多开 Codex 用 `Side/home/.codex`，会话工程用 `Workspace - Side/`。公开版第一次创建的 `AGENTS.md` 是空的。两套窗口仍使用当前 macOS 用户的文件权限。
 
-**从代码看。** `PublicEdition.swift` 定义资料根目录，`CodexSide.swift` 创建目录、准备连接配置和本机令牌，并复用已经打开的 Side 窗口。练习时先用两个临时目录启动两个本地进程，分别写自己的 `history.json`。第二个进程只应看到自己的记录。[公开版资料根](../Sources/PublicEdition.swift) · [Side 启动器](../Sources/CodexSide.swift)
+**从代码看。** `PublicEdition.swift` 定义资料根目录，`CodexSide.swift` 创建目录、准备连接配置和本机令牌，并复用已经打开的多开 Codex 窗口。练习时先用两个临时目录启动两个本地进程，分别写自己的 `history.json`。第二个进程只应看到自己的记录。[公开版资料根](../Sources/PublicEdition.swift) · [多开 Codex 启动器](../Sources/CodexSide.swift)
 
 ### 3. Bridge、API 本地网关和模型目录
 
 **Bridge 是翻译台。** 一个模型在菜单上有友好的名字，接口接收的是模型 ID。Bridge 根据 ID 找供应商，核对令牌再用渠道 Key 请求模型。不同服务发送流的格式可能不同。`finish_reason` 是 Chat Completions 里上游说明回复为何结束的字段，`[DONE]` 是流结束标记。解析需要等到一个完整消息帧，即使最后一帧到达时缺少换行。
 
-**网关是另一个本机供应窗口。** 在「发布模型」勾好目录后，需要给其他本机客户端调用时，再按网关页显示的地址和网关令牌配置它们。Side 也用这份选择决定可显示的模型，但它走自己的本机桥和令牌。
+**网关是另一个本机供应窗口。** 在「发布模型」勾好目录后，需要给其他本机客户端调用时，再按网关页显示的地址和网关令牌配置它们。多开 Codex 也按这份发布清单显示渠道模型，并通过自己专用的本机桥和令牌连接。
 
 **从代码看。** `APIBridge.swift` 接收请求并选择路径，`TeamAPITransport.swift` 负责渠道传输，`ChatStream.swift` 读取 Chat Completions 的流，`TeamGatewaySettings.swift` 改变发布目录。练习用一个只在本机监听的服务返回固定的 `hello`，再逐步加令牌、两个模型 ID 和两个先后到达的响应帧。最后尝试让第二帧没有换行，验证仍能完成。[桥](../Sources/APIBridge.swift) · [渠道传输](../Sources/TeamAPITransport.swift) · [流解析](../Sources/ChatStream.swift) · [模型发布规则](../Sources/TeamGatewaySettings.swift)
 
@@ -97,7 +119,7 @@
 
 ### 6. MCP 和 Skills
 
-**MCP 提供工具，Skill 提供做法。** 例如 MCP 返回一段音频测出来的时长，Skill 可以写明先核对文件名、再执行时长工具、最后按分秒整理。同一个 Skill 可以写下很多步骤，只有已配置且获准运行的工具才能执行。打开「MCP 与 Skills」，先选择主客户端或 Side，再导入 MCP JSON 或含 `SKILL.md` 的文件夹，重新打开对应客户端应用更新。导入到 Side 的条目从 Side 查看。
+**MCP 提供工具，Skill 提供做法。** 例如 MCP 返回一段音频测出来的时长，Skill 可以写明先核对文件名、再执行时长工具、最后按分秒整理。同一个 Skill 可以写下很多步骤，只有已配置且获准运行的工具才能执行。打开「MCP 与 Skills」，先选择主客户端或多开 Codex，再导入 MCP JSON 或含 `SKILL.md` 的文件夹，重新打开对应客户端应用更新。导入多开 Codex 的条目会在对应窗口加载。
 
 **从代码看。** `DoraMCPView.swift` 接收用户选择，`MCP/broker.py` 把配置写到那个客户端的 `config.toml`，或复制技能文件夹。MCP 支持 stdio 和可流式 HTTP 两类连接。stdio 的小工具可从标准输入读请求、在标准输出回一条 JSON；Skill 可以先用一句简单的整理要求体验。[扩展页面](../Sources/DoraMCPView.swift) · [导入实现](../MCP/broker.py) · [可复跑验收](../Tests/extensions.py)
 
@@ -109,7 +131,7 @@
 
 ### 8. 用量、性能与调用仪表 和迷你 Westworld
 
-**仪表读取已经观测到的数据。** 用量页看记录的 Tokens 与额度。CPU、内存等卡片读本机状态。MCP 统计公开版主客户端及 Side 的工具回执，OpenViking 调用数取决于选用的日志。一个操作可能对应多个回执。Westworld 把请求、回复与工具活动画成粒子，沿着会话各自的通道飞向目标。
+**仪表读取已经观测到的数据。** 用量页看记录的 Tokens 与额度。CPU、内存等卡片读本机状态。MCP 统计公开版主客户端及多开 Codex 的工具回执，OpenViking 调用数取决于选用的日志。一个操作可能对应多个回执。Westworld 把请求、回复与工具活动画成粒子，沿着会话各自的通道飞向目标。
 
 **从代码看。** 浮窗读到新事件时，给每个喷流保存一份飞行路径和发射时间。绘图只用“现在时间减去发射时间”计算粒子位置。对话结束后只停止补发，已经在空中的粒子还有自己的落点、尾迹和消散时间。流式传输如果持续很久，该线路会按节奏发新的一束，已有粒子不回到起点。练习先在画布上给两个端点，给粒子发射时间、抵达时间和尾迹长度。分别模拟 80 毫秒就结束的请求和 5 秒流式请求，观察两种情况下粒子是否都到站。[事件转动画信号](../Sources/TeamEmbeddedWestworld.swift) · [粒子与生命周期](../Sources/TeamActivityJet.swift) · [画布和补发](../Sources/TeamActivityFlow.swift) · [调用统计](../Sources/DoraCallActivity.swift)
 
@@ -121,7 +143,7 @@
 
 ## 在自己的 Mac 上构建与验收 {#build}
 
-安装 Apple 独立命令行工具及 Python 3。构建在 macOS 上运行。额外安装的官方 Codex 桌面程序用于 Side 实测，本地模型需要相应推理工具和权重。公开版安装包面向 Apple Silicon、macOS 14 或以上，使用本机签名，尚未经 Apple 公证。若系统拦截来源不明的安装包，可以从可信的源码重新构建。
+安装 Apple 独立命令行工具及 Python 3。构建在 macOS 上运行。额外安装的官方 Codex 桌面程序用于多开 Codex 实测，本地模型需要相应推理工具和权重。公开版安装包面向 Apple Silicon、macOS 14 或以上，使用本机签名，尚未经 Apple 公证。若系统拦截来源不明的安装包，可以从可信的源码重新构建。
 
 解开源码包后，在终端进入含有 `Scripts/` 的目录，依次运行。
 
@@ -134,7 +156,7 @@ python3 Tests/extensions.py
 python3 Tests/public_openviking.py
 ```
 
-第一条把程序组装到 `.build/`。冒烟测试用本机模拟上游给桥发一个请求。`--desktop` 还会启动临时官方桌面并核对 Side、真实工具回传与历史。这些测试用自己的临时资料和回环网络，不需要填真实 API Key。扩展测试可加 `--codex` 加上官方 CLI 路径，验证官方运行时实际发现和加载的条目。
+第一条把程序组装到 `.build/`。冒烟测试用本机模拟上游给桥发一个请求。`--desktop` 还会启动临时官方桌面并核对多开 Codex 的工具回传与历史。这些测试用自己的临时资料和回环网络，不需要填真实 API Key。扩展测试可加 `--codex` 加上官方 CLI 路径，验证官方运行时实际发现和加载的条目。
 
 需要生成本机安装包和源码包时，可以运行：
 
@@ -149,10 +171,10 @@ python3 Scripts/distribute.py /tmp/DoraHubPublic-source.zip
 
 | 看见的情况 | 先查什么 |
 | --- | --- |
-| Side 里没有所选模型 | 「API 渠道」的地址、模型 ID、接口和 Key 是否齐全，「API 本地网关」是否勾选发布该模型 |
+| 多开 Codex 里没有所选模型 | 「API 渠道」的地址、模型 ID、接口和 Key 是否齐全，「API 本地网关」是否勾选发布该模型 |
 | 供应商网页可以登录，消息仍报错 | 查询渠道请求回执中的状态码。`401` 通常先核 Key 与地址，`429` 再查供应商额度或限流 |
 | 回答显示到一半 | 先查桥记录的 HTTP 状态和流结束类型。终止回执不完整时，保留已有文字，等确认后再由原对话继续 |
-| MCP 或 Skill 导入后找不到 | 确认当前使用的是公开版主客户端或公开版 Side 中你刚选择的那一套，再重新打开该客户端 |
+| MCP 或 Skill 导入后找不到 | 确认当前使用的是公开版主客户端或公开版多开 Codex 中你刚选择的那一套，再重新打开该客户端 |
 | OpenViking 一直是空 | 确认显式导入了自己的连接。观察调用计数还需要对应日志，开启自动读写也有独立开关 |
 | 本地模型已下载但不能回答 | 确认运行时、所选模型格式及加载状态。用小权重先测试一条短请求 |
 
