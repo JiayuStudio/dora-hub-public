@@ -3,104 +3,77 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="哆啦中枢公开版。多个官方 Codex 账号像模型一样切换，支持其他 AI Plan，本地网关供其他本机 Agent 调用。">
-  <title>Dora Hub Public · 哆啦中枢公开版</title>
+  <meta name="theme-color" content="#060b1a">
+  <title>Dora Hub Public 4.0 · 哆啦中枢公开版</title>
+  <meta name="description" content="在 Mac 上多开 Codex，切换官方账号，接入其他 AI Plan，或把模型通过本地网关接给其他 Agent。">
+  <meta property="og:title" content="Dora Hub Public 4.0 · 哆啦中枢公开版">
+  <meta property="og:image" content="https://dorahub.jiayustudio.dpdns.org/media/cover.png">
+  <meta property="og:description" content="官方账号切换、独立多开与本地网关。用全新的运行概览追踪模型请求。">
+  <meta property="og:url" content="https://dorahub.jiayustudio.dpdns.org/">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="media/dora-logo.png">
-  <link rel="stylesheet" href="release.css?v=feature-links-2">
-  <script src="release.js" defer></script>
+  <link rel="stylesheet" href="release.css?v=400-139">
+  <script src="release.js?v=400-139" defer></script>
 </head>
-<body>
-  <header class="masthead wrap">
-    <a class="brand" href="#top"><img width="39" height="39" src="media/dora-logo.png" alt="">Dora Hub Public</a>
-    <nav aria-label="页面导航"><a href="#interface">实机界面</a><a href="#skins">外观</a><a href="#plans">AI Plan</a><a href="#trailer">宣传片</a><a href="#modules">全功能</a><a href="ELI5.html#setup">使用指南</a></nav>
-    <a class="top-download" href="#release">安装包</a>
+<body id="top">
+  <header class="wrap masthead">
+    <a class="brand" href="#top"><img width="40" height="40" src="media/dora-logo.png" alt="">Dora Hub <em>Public</em></a>
+    <nav id="nav" aria-label="主导航"><a href="#interface">界面</a><a href="#trailer">宣传片</a><a href="#plans">AI Plan</a><a href="#modules">功能</a><a href="ELI5.html#setup">使用指南</a></nav>
+    <a class="gh" href="https://github.com/JiayuStudio/dora-hub-public" aria-label="GitHub 仓库"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.075.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.67.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.62 7.62 0 0 1 4.01 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.74.54 1.49v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
+    <a class="sm" href="#release">下载</a>
+    <button type="button" id="menu" aria-expanded="false" aria-controls="nav" aria-label="菜单"><span></span><span></span></button>
   </header>
-  <main id="top">
-    <section class="hero wrap" aria-labelledby="main-title">
+  <main>
+    <div class="horizon" aria-hidden="true"><canvas id="sky"></canvas></div>
+    <section class="hero wrap" aria-labelledby="title">
       <div class="hero-copy">
-        <p class="edition"><span></span><a href="ELI5.html#multi-codex">多开 Codex</a></p>
-        <h1 id="main-title"><a href="ELI5.html#official-accounts"><span>多个官方 Codex 账号</span> <span>像模型一样随时切换</span></a></h1>
-        <ul class="hero-features">
-          <li><a href="ELI5.html#ai-plans">接入其他 AI Plan<span>阶跃星辰、MiniMax、智谱，可在多开 Codex 里选用</span></a></li>
-          <li><a href="ELI5.html#local-gateway">本地网关给其他 Agent 用<span>发布模型，供同一台 Mac 上的 Agent 调用</span></a></li>
-        </ul>
-        <div class="actions"><a class="button primary" href="#release">查看 Mac 安装包</a><a class="button secondary" href="ELI5.html#setup">使用指南</a></div>
-        <p class="platform">Apple Silicon / Intel <span></span> macOS 14+</p>
-      </div>
-      <div class="hero-signal" aria-hidden="true">
-        <div class="dial"><i></i><i></i><i></i></div>
-        <div class="signal-stage"><span class="signal bit-a"></span><span class="signal bit-b"></span><span class="signal bit-c"></span><span class="signal bit-d"></span><span class="signal bit-e"></span><span class="signal bit-f"></span><span class="signal bit-g"></span></div>
-        <div class="logo-spot"><img width="228" height="228" src="media/dora-logo.png" alt=""></div>
-        <div class="socket"><b></b><b></b><b></b><b></b></div>
-        <div class="scope-caption"><span>本机 Bridge</span><span>多开 Codex<span></span></span></div>
-      </div>
-    </section>
-    <section class="wrap gallery" id="interface" aria-labelledby="interface-title">
-      <div class="section-heading">
-        <h2 id="interface-title">实机界面</h2>
-      </div>
-      <div class="gallery-grid">
-        <div class="gallery-steps" aria-label="界面浏览">
-          <button type="button" data-gallery="console" aria-pressed="true">主控制台</button>
-          <button type="button" data-gallery="bridge" aria-pressed="false">API 本地网关</button>
-          <button type="button" data-gallery="modules" aria-pressed="false">MCP 与 Skills</button>
-          <button type="button" data-gallery="local" aria-pressed="false">本地模型</button>
-          <button type="button" data-gallery="float" aria-pressed="false">悬浮窗</button>
+        <a class="version" href="https://github.com/JiayuStudio/dora-hub-public/releases/tag/v4.0.0"><i></i>哆啦中枢公开版 <b>4.0.0</b> ↗</a>
+        <h1 id="title"><a href="ELI5.html#multi-codex">多开 Codex</a><a href="ELI5.html#official-accounts">切换官方账号</a></h1>
+        <div class="features"><a href="ELI5.html#ai-plans">接入其他 AI Plan <span>↗</span></a><a href="ELI5.html#local-gateway">本地网关，供其他 Agent 调用 <span>↗</span></a></div>
+        <div class="actions">
+          <a class="button primary" href="#release"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Mac 版</a>
+          <a class="button secondary" href="#trailer" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke="none" d="m10 7 7 5-7 5z"/></svg>看宣传片</a>
         </div>
-        <figure class="gallery-main">
-          <a href="media/console.png" id="gallery-link"><img id="gallery-image" alt="哆啦中枢公开版主控制台" src="media/console.png" loading="lazy" width="1440" height="1000"></a>
-          <figcaption id="gallery-caption" aria-live="polite">Token Bridge 主控制台</figcaption>
-        </figure>
+        <p class="system">macOS 14+ <span>·</span> Apple Silicon / Intel</p>
       </div>
-      <div class="demo-grid">
-        <article>
-          <video controls preload="none" playsinline poster="media/westworld.png" src="media/westworld.mp4" aria-label="迷你 Westworld 的粒子喷射演示"></video>
-          <h3>迷你 Westworld</h3>
-          <p>原生粒子渲染 · 模拟线路回放</p>
-        </article>
-        <article>
-          <a href="media/codex-proof.png"><img src="media/codex-proof.png" alt="Codex 原生引擎返回四个可选模型，选中 orbit-code 后取得流式回执" width="1440" height="900" loading="lazy"></a>
-          <h3>在 Codex 中选用 Bridge 模型</h3>
-          <p>Codex 引擎实测 · 模拟上游</p>
-        </article>
+      <div class="showcase" id="interface">
+        <button class="window" id="enlarge" aria-label="放大当前界面">
+          <span class="chrome"><i></i><i></i><i></i><b>Dora Hub Public</b></span>
+          <img id="gallery-image" src="media/console.webp?v=400" alt="概览，主 Bridge 的四个仪表与渠道回执，使用演示数据" width="2160" height="1620" fetchpriority="high">
+        </button>
+        <div class="tabs" aria-label="切换界面">
+          <button data-gallery="console" aria-pressed="true">概览</button>
+          <button data-gallery="activity" aria-pressed="false">请求记录</button>
+          <button data-gallery="bridge" aria-pressed="false">本地网关</button>
+          <button data-gallery="modules" aria-pressed="false">扩展</button>
+          <button data-gallery="local" aria-pressed="false">本地模型</button>
+        </div>
       </div>
     </section>
-    <section class="wrap skins" id="skins" aria-labelledby="skins-title">
-      <div class="section-heading"><h2 id="skins-title">外观</h2></div>
-      <h3>主控制台</h3>
-      <div class="skin-list">
-          <a href="media/skins/orbitGlass.png"><img src="media/skins/orbitGlass.png" alt="" loading="lazy"><span>Dora 轨道玻璃</span></a>
-          <a href="media/skins/soft.png"><img src="media/skins/soft.png" alt="" loading="lazy"><span>SIGNAL 新拟态</span></a>
-          <a href="media/skins/deepBlue.png"><img src="media/skins/deepBlue.png" alt="" loading="lazy"><span>深蓝新拟态</span></a>
-          <a href="media/skins/blackOrange.png"><img src="media/skins/blackOrange.png" alt="" loading="lazy"><span>黑橙新拟态</span></a>
-          <a href="media/skins/graphiteCoral.png"><img src="media/skins/graphiteCoral.png" alt="" loading="lazy"><span>石墨珊瑚</span></a>
-      </div>
-      <h3>原启动器</h3>
-      <div class="skin-list">
-          <a href="media/skins/westworld.png"><img src="media/skins/westworld.png" alt="" loading="lazy"><span>仪表蓝</span></a>
-          <a href="media/skins/marker.png"><img src="media/skins/marker.png" alt="" loading="lazy"><span>马克笔</span></a>
+    <section id="trailer" class="wrap panel film">
+      <div class="heading"><h2>90 秒看懂 Dora Hub</h2><a href="media/trailer.mp4?v=400" download>下载影片 ↓</a></div>
+      <div class="film-grid">
+        <video id="movie" playsinline controls preload="none" poster="media/trailer.webp?v=400" src="media/trailer.mp4?v=400" aria-label="哆啦中枢 4.0 宣传片"><track kind="chapters" label="章节" src="media/chapters.vtt" srclang="zh" default></video>
+        <div id="chapters" aria-label="跳至章节">
+          <button data-time="0" aria-pressed="true">序幕 <time>00:00</time></button>
+          <button data-time="5.634">多开 Codex <time>00:06</time></button>
+          <button data-time="13.07">切换官方账号 <time>00:13</time></button>
+          <button data-time="20.53">其他 AI Plan <time>00:21</time></button>
+          <button data-time="27.97">本地网关 <time>00:28</time></button>
+          <button data-time="40.97">概览与请求记录 <time>00:41</time></button>
+          <button data-time="55.868">粒子与浮窗 <time>00:56</time></button>
+          <button data-time="70.77">扩展与审核 <time>01:11</time></button>
+          <button data-time="76.334">七种外观 <time>01:16</time></button>
+        </div>
       </div>
     </section>
-    <section class="wrap plans" id="plans" aria-labelledby="plans-title">
-      <div class="section-heading"><h2 id="plans-title">AI Plan 与模型接入</h2></div>
-      <div class="plan-feature">
-        <div><h3>ChatGPT / Codex</h3><p>官方订阅 · 账号登录</p></div>
-        <a class="button secondary" href="https://chatgpt.com/auth/login">登录 ChatGPT</a>
+    <section class="panel wrap signals" id="monitor">
+      <div class="heading"><h2>看见每一次调用</h2><a href="ELI5.html#receipts">读懂回执 ↗</a></div>
+      <div class="signals-grid">
+        <figure><video controls playsinline muted loop preload="none" aria-label="迷你 Westworld 粒子回放" src="media/westworld.mp4" poster="media/westworld.png"></video><figcaption>迷你 Westworld <span>粒子回放</span></figcaption></figure>
+        <figure><a href="media/float.png"><img src="media/float.png" alt="性能仪表，以及 MCP 和 OpenViking 的服务调用仪表" loading="lazy"></a><figcaption>Apple Duo <span>性能与服务调用</span></figcaption></figure>
       </div>
-      <div class="plan-list">
-        <div><h3>阶跃星辰 Step Plan</h3><p>套餐 Key</p><a href="https://platform.stepfun.com/step-plan">国内站</a><a href="https://platform.stepfun.ai/step-plan">国际站</a></div>
-        <div><h3>MiniMax M Plan</h3><p>套餐 Key</p><a href="https://platform.minimax.cn/console/plan">国内站</a><a href="https://platform.minimax.io/console/plan">国际站</a></div>
-        <div><h3>智谱 GLM Coding Plan</h3><p>套餐 Key</p><a href="https://bigmodel.cn/coding-plan/personal/usage">套餐与额度</a></div>
-        <div><h3>DeepSeek</h3><p>官方 API Key · 按量计费</p><a href="https://platform.deepseek.com/api_keys">管理 API Key</a><a href="https://api-docs.deepseek.com/zh-cn/">官方文档</a></div>
-      </div>
-      <a class="text-link" href="ELI5.html#ai-plans">接入步骤</a>
-    </section>
-    <section class="wrap film" id="trailer" aria-labelledby="film-title">
-      <div class="section-heading"><h2 id="film-title">宣传片</h2></div>
-      <video controls preload="none" playsinline poster="media/trailer.png?v=orbit-glass-f41fec55" src="media/trailer.mp4?v=orbit-glass-f41fec55" aria-label="Dora Hub Public 90 秒宣传片"></video>
-      <a class="text-link" href="media/trailer.mp4" download>下载 1080p 宣传片</a>
-    </section>
-    <section class="flow wrap" id="flow" aria-labelledby="flow-title">
+      <section class="flow" id="flow" aria-labelledby="flow-title">
       <div class="section-heading"><h2 id="flow-title">请求流程</h2></div>
       <div class="flow-board">
         <ol class="flow-rail" aria-label="请求阶段">
@@ -113,73 +86,83 @@
         <div class="flow-controls"><button class="button secondary" type="button" id="run-flow">播放示意</button></div>
       </div>
     </section>
-    <section class="wrap modules" id="modules" aria-labelledby="modules-title">
-      <div class="section-heading"><h2 id="modules-title">侧边栏 19 个入口</h2></div>
-      <div class="side-guide">
-        <section class="side-group"><h3>开始与排查</h3><div class="module-list">
-          <details><summary><span>Token Bridge</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 在首页查看所选账号和渠道的余额、重置或到期时间。拖动首页行排序，或从备选项目换入一行，最多七项。</p><p><strong>使用条件</strong> 从「管理渠道」进网关配置。额度需要账号或渠道已配置，并且上游返回对应数据。</p><a href="media/console.png">看对应画面</a></div>
-          </details>
-          <details><summary><span>MCP 与 Skills</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 先选公开版主客户端或多开 Codex，再导入含 mcpServers 的 JSON 或含 SKILL.md 的文件夹。支持 stdio 和可流式 HTTP，可单独移除条目。</p><p><strong>使用条件</strong> 两份清单首次均为空。导入后重新打开对应客户端。stdio 依赖本机可执行程序，HTTP 依赖服务和它要求的认证。</p><a href="media/modules.png">看对应画面</a></div>
-          </details>
-          <details><summary><span>OpenViking</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 选择主服务或镜像，导入包含 URL 与 API Key 的本机连接。可选调用日志与 LaunchAgent。连通后可以从这里查看状态。</p><p><strong>使用条件</strong> 默认无连接。启停、重启依赖显式选定可用的 LaunchAgent。记录调用需另选日志。</p></div>
-          </details>
-          <details><summary><span>多开 Codex</span></summary>
-            <div class="side-detail"><p>另外打开一个 Codex 窗口，可和官方主窗口并行。两边各有自己的配置、会话与工作区。</p><a href="ELI5.html#multi-codex">查看启动步骤</a></div>
-          </details>
-          <details><summary><span>日志与诊断</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 选择主客户端或多开 Codex，查看 MCP 和 Skills 数量，刷新状态，或通过按钮打开这个客户端的日志目录。</p><p><strong>使用条件</strong> 先确认诊断页选的是出问题的客户端。客户端尚未生成日志时会打开资料目录。</p></div>
-          </details>
-          <details><summary><span>设置</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 在「扩展配置」选择主客户端或多开 Codex，打开对应资料目录。界面提示 MCP 写入 config.toml，Skills 写入 skills 文件夹。</p><p><strong>使用条件</strong> 窗口主题和运行模式在顶栏，模型与账号连接在各自页面。</p></div>
-          </details>
-        </div></section>
-        <section class="side-group"><h3>任务与运行</h3><div class="module-list">
-          <details><summary><span>任务</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 自动跟随正在运行的审核，或选一条记录查看细节。可从这里进审核路由，也能打开审核浮窗处理授权。</p><p><strong>使用条件</strong> 先通过已发布的审核组合或已配置的审核流程启动任务。</p></div>
-          </details>
-          <details><summary><span>审核路由</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 选择已有组合或建立组合，填写 Codex 中的名称，分配工作模型及审核节点。可预览生效配置、发布到 Codex、查看并恢复版本。</p><p><strong>使用条件</strong> 需要按 Online、Hybrid、Offline 所允许的来源选择模型和工具。按场景设置仲裁、预算和人工授权。</p></div>
-          </details>
-          <details><summary><span>用量情况</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 查看已采集的 Token、活跃度和日期明细。结合不同区间的用量，定位哪个运行阶段或渠道使用最多。</p><p><strong>使用条件</strong> 上游可能只给总量或不返回实时额度，界面按可取得的本机记录显示。</p></div>
-          </details>
-          <details><summary><span>API 本地网关</span></summary>
-            <div class="side-detail"><p>发布选定的 API 模型，供其他本机 Agent 通过网关地址和专用密钥调用。</p><a href="ELI5.html#local-gateway">查看接入步骤</a></div>
-          </details>
-          <details><summary><span>本地模型</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 查看下载、校验和加载状态。从「连接本地工具」选择 llama-server 或 LM Studio 的 lms。</p><p><strong>使用条件</strong> 权重初次使用要准备，推理还需要可用的运行时和足够机器资源。</p><a href="media/local.png">看对应画面</a></div>
-          </details>
-          <details><summary><span>工具</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 工具清单会标出本地或联网，并列出权限、持久化、传输方面的配置。点「编辑工具权限」进入审核路由。</p><p><strong>使用条件</strong> 审核工具清单与用户导入的 MCP 清单分别管理。</p></div>
-          </details>
-          <details><summary><span>资源</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 查看芯片、内存空闲率、GPU、电池、交换空间、内存压力和热状态。可运行「检查 Offline Ready」。</p><p><strong>使用条件</strong> 某些读数在当前系统可能显示未知。离线检查结果用于决定是否需要调整模型或运行方式。</p></div>
-          </details>
-          <details><summary><span>记忆</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 检查连接、语义检索或查来源，可复制选中的参考到 Codex。按需打开自动读写，以及允许第三方线路读取记忆的开关。</p><p><strong>使用条件</strong> 先在 OpenViking 页设置连接。自动读写和第三方记忆读取初始关闭。</p></div>
-          </details>
-        </div></section>
-        <section class="side-group"><h3>账号、模型与历史</h3><div class="module-list">
-          <details><summary><span>账号管理</span></summary>
-            <div class="side-detail"><p>添加官方账号。由中枢启动 Codex 后，在模型菜单选账号，下一轮使用对应线路。</p><a href="ELI5.html#official-accounts">查看切换步骤</a></div>
-          </details>
-          <details><summary><span>模型排序</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 刷新官方和渠道目录，置顶或取消置顶，调整顺序后保存。可根据来源辨别同名模型。</p><p><strong>使用条件</strong> 远程目录刷新需要网络。置顶排序是菜单顺序，提供给多开 Codex 的可选模型在网关另行勾选。</p></div>
-          </details>
-          <details><summary><span>API 渠道</span></summary>
-            <div class="side-detail"><p>配置 AI Plan 或官方 API 的服务地址、凭据、协议和模型。</p><a href="ELI5.html#ai-plans">查看配置步骤</a></div>
-          </details>
-          <details><summary><span>本地工作区</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 按全部、未归属或已保存账号过滤。可搜索对话、分区或项目，查看所选对话最近 200 条文字消息。</p><p><strong>使用条件</strong> 历史来自公开版可读的本机记录。该窗口用于只读查看，多开 Codex 有自己的会话目录。</p></div>
-          </details>
-          <details><summary><span>原启动器</span></summary>
-            <div class="side-detail"><p><strong>怎么用</strong> 用老布局集中启动 Codex，管理账号、渠道和模型顺序，打开本地工作区、额度窗口或审核窗口。</p><p><strong>使用条件</strong> 实际可用入口取决于当前配置、账号状态和运行模式。</p></div>
-          </details>
-        </div></section>
+    </section>
+    <section class="wrap panel plans" id="plans">
+      <div class="heading"><h2>选择模型服务</h2><a href="ELI5.html#ai-plans">接入步骤 ↗</a></div>
+      <div class="plan-feature">
+        <div><h3>ChatGPT / Codex</h3><p>官方订阅 · 账号登录</p></div>
+        <a class="button secondary" href="https://chatgpt.com/auth/login">登录 ChatGPT</a>
       </div>
+      <div class="plan-list">
+        <div><h3>阶跃星辰 Step Plan</h3><p>套餐 Key</p><a href="https://platform.stepfun.com/step-plan">国内站</a><a href="https://platform.stepfun.ai/step-plan">国际站</a></div>
+        <div><h3>MiniMax M Plan</h3><p>套餐 Key</p><a href="https://platform.minimax.cn/console/plan">国内站</a><a href="https://platform.minimax.io/console/plan">国际站</a></div>
+        <div><h3>智谱 GLM Coding Plan</h3><p>套餐 Key</p><a href="https://bigmodel.cn/coding-plan/personal/usage">套餐与额度</a></div>
+        <div><h3>DeepSeek</h3><p>官方 API Key · 按量计费</p><a href="https://platform.deepseek.com/api_keys">管理 API Key</a><a href="https://api-docs.deepseek.com/zh-cn/">官方文档</a></div>
+      </div>
+      <a class="proof" href="media/codex-proof.png">查看 1.0.1 的 Codex 模拟流回执 ↗</a>
+    </section>
+    <section class="wrap panel skins" id="skins">
+      <div class="heading"><h2>七种外观</h2><a href="ELI5.html#skins">切换方法 ↗</a></div>
+      <h3>主控制台</h3>
+      <div class="skin-list">
+          <a href="media/skins/orbitGlass.png"><img src="media/skins/orbitGlass.webp" alt="" loading="lazy"><span>Dora 轨道玻璃</span></a>
+          <a href="media/skins/soft.png"><img src="media/skins/soft.webp" alt="" loading="lazy"><span>SIGNAL 新拟态</span></a>
+          <a href="media/skins/deepBlue.png"><img src="media/skins/deepBlue.webp" alt="" loading="lazy"><span>深蓝新拟态</span></a>
+          <a href="media/skins/blackOrange.png"><img src="media/skins/blackOrange.webp" alt="" loading="lazy"><span>黑橙新拟态</span></a>
+          <a href="media/skins/graphiteCoral.png"><img src="media/skins/graphiteCoral.webp" alt="" loading="lazy"><span>石墨珊瑚</span></a>
+      </div>
+      <h3>原启动器 · 1.0.1 界面</h3>
+      <div class="skin-list">
+          <a href="media/skins/westworld.png"><img src="media/skins/westworld.webp" alt="" loading="lazy"><span>仪表蓝</span></a>
+          <a href="media/skins/marker.png"><img src="media/skins/marker.webp" alt="" loading="lazy"><span>马克笔</span></a>
+      </div>
+    </section>
+    <section class="wrap panel modules" id="modules">
+      <div class="heading"><h2>功能索引</h2><a href="ELI5.html">使用与构建指南 ↗</a></div>
+      <div class="side-guide"><section class="side-group"><h3>运行</h3><div class="module-list"><details><summary>概览</summary><div class="side-detail"><p>选最近 20、50 或 100 条主 Bridge 请求，比较渠道的完成率和首响。点异常直接跳到回执。</p><a href="ELI5.html#receipts">了解统计范围</a></div></details><details><summary>请求记录</summary><div class="side-detail"><p>按 ⌘F 搜索模型、渠道或 HTTP 状态码。点开一行查看计时和用量，可复制脱敏摘要。</p><a href="media/activity.png">查看请求记录</a></div></details><details><summary><span>额度管理</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 在额度管理查看所选账号和渠道的余额、重置或到期时间。拖动额度行排序，或从备选项目换入一行，最多七项。</p><p><strong>使用条件</strong> 从「管理渠道」进网关配置。额度需要账号或渠道已配置，并且上游返回对应数据。</p></div>
+          </details><details><summary><span>用量情况</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 查看已采集的 Token、活跃度和日期明细。结合不同区间的用量，定位哪个运行阶段或渠道使用最多。</p><p><strong>使用条件</strong> 上游可能只给总量或不返回实时额度，界面按可取得的本机记录显示。</p></div>
+          </details></div></section>
+<section class="side-group"><h3>工作</h3><div class="module-list"><details><summary><span>任务</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 自动跟随正在运行的审核，或选一条记录查看细节。可从这里进审核路由，也能打开审核浮窗处理授权。</p><p><strong>使用条件</strong> 先通过已发布的审核组合或已配置的审核流程启动任务。</p></div>
+          </details><details><summary><span>审核路由</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 选择已有组合或建立组合，填写 Codex 中的名称，分配工作模型及审核节点。可预览生效配置、发布到 Codex、查看并恢复版本。</p><p><strong>使用条件</strong> 需要按 Online、Hybrid、Offline 所允许的来源选择模型和工具。按场景设置仲裁、预算和人工授权。</p></div>
+          </details><details><summary><span>多开 Codex</span></summary>
+            <div class="side-detail"><p>另外打开一个 Codex 窗口，可和官方主窗口并行。两边各有自己的配置、会话与工作区。</p><a href="ELI5.html#multi-codex">查看启动步骤</a></div>
+          </details><details><summary><span>API 本地网关</span></summary>
+            <div class="side-detail"><p>发布选定的 API 模型，供其他本机 Agent 通过网关地址和专用密钥调用。</p><a href="ELI5.html#local-gateway">查看接入步骤</a></div>
+          </details><details><summary><span>本地模型</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 查看下载、校验和加载状态。从「连接本地工具」选择 llama-server 或 LM Studio 的 lms。</p><p><strong>使用条件</strong> 权重初次使用要准备，推理还需要可用的运行时和足够机器资源。</p><a href="media/local.png">看对应画面</a></div>
+          </details></div></section>
+<section class="side-group"><h3>扩展</h3><div class="module-list"><details><summary><span>MCP 与 Skills</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 先选公开版主客户端或多开 Codex，再导入含 mcpServers 的 JSON 或含 SKILL.md 的文件夹。支持 stdio 和可流式 HTTP，可单独移除条目。</p><p><strong>使用条件</strong> 两份清单首次均为空。导入后重新打开对应客户端。stdio 依赖本机可执行程序，HTTP 依赖服务和它要求的认证。</p><a href="media/modules.png">看对应画面</a></div>
+          </details><details><summary><span>OpenViking</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 选择主服务或镜像，导入包含 URL 与 API Key 的本机连接。可选调用日志与 LaunchAgent。连通后可以从这里查看状态。</p><p><strong>使用条件</strong> 默认无连接。启停、重启依赖显式选定可用的 LaunchAgent。记录调用需另选日志。</p></div>
+          </details><details><summary><span>记忆</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 检查连接、语义检索或查来源，可复制选中的参考到 Codex。按需打开自动读写，以及允许第三方线路读取记忆的开关。</p><p><strong>使用条件</strong> 先在 OpenViking 页设置连接。自动读写和第三方记忆读取初始关闭。</p></div>
+          </details><details><summary><span>工具</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 工具清单会标出本地或联网，并列出权限、持久化、传输方面的配置。点「编辑工具权限」进入审核路由。</p><p><strong>使用条件</strong> 审核工具清单与用户导入的 MCP 清单分别管理。</p></div>
+          </details><details><summary><span>资源</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 查看芯片、内存空闲率、GPU、电池、交换空间、内存压力和热状态。可运行「检查 Offline Ready」。</p><p><strong>使用条件</strong> 某些读数在当前系统可能显示未知。离线检查结果用于决定是否需要调整模型或运行方式。</p></div>
+          </details></div></section>
+<section class="side-group"><h3>系统</h3><div class="module-list"><details><summary><span>日志与诊断</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 选择主客户端或多开 Codex，查看 MCP 和 Skills 数量，刷新状态，或通过按钮打开这个客户端的日志目录。</p><p><strong>使用条件</strong> 先确认诊断页选的是出问题的客户端。客户端尚未生成日志时会打开资料目录。</p></div>
+          </details><details><summary><span>设置</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 在「扩展配置」选择主客户端或多开 Codex，打开对应资料目录。界面提示 MCP 写入 config.toml，Skills 写入 skills 文件夹。</p><p><strong>使用条件</strong> 窗口主题和运行模式在顶栏，模型与账号连接在各自页面。</p></div>
+          </details></div></section>
+<section class="side-group"><h3>管理</h3><div class="module-list"><details><summary><span>账号管理</span></summary>
+            <div class="side-detail"><p>添加官方账号。由中枢启动 Codex 后，在模型菜单选账号，下一轮使用对应线路。</p><a href="ELI5.html#official-accounts">查看切换步骤</a></div>
+          </details><details><summary><span>模型排序</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 刷新官方和渠道目录，置顶或取消置顶，调整顺序后保存。可根据来源辨别同名模型。</p><p><strong>使用条件</strong> 远程目录刷新需要网络。置顶排序是菜单顺序，提供给多开 Codex 的可选模型在网关另行勾选。</p></div>
+          </details><details><summary><span>API 渠道</span></summary>
+            <div class="side-detail"><p>配置 AI Plan 或官方 API 的服务地址、凭据、协议和模型。</p><a href="ELI5.html#ai-plans">查看配置步骤</a></div>
+          </details><details><summary><span>本地工作区</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 按全部、未归属或已保存账号过滤。可搜索对话、分区或项目，查看所选对话最近 200 条文字消息。</p><p><strong>使用条件</strong> 历史来自公开版可读的本机记录。该窗口用于只读查看，多开 Codex 有自己的会话目录。</p></div>
+          </details><details><summary><span>原启动器</span></summary>
+            <div class="side-detail"><p><strong>怎么用</strong> 用老布局集中启动 Codex，管理账号、渠道和模型顺序，打开本地工作区、额度窗口或审核窗口。</p><p><strong>使用条件</strong> 实际可用入口取决于当前配置、账号状态和运行模式。</p></div>
+          </details></div></section>
+</div>
       <details class="top-extras">
         <summary>顶栏和浮窗</summary>
         <p><strong>启动 Codex</strong> 按选中账号开启官方客户端。Offline 模式可从终端打开离线会话。</p>
@@ -188,20 +171,19 @@
         <p><strong>极简状态条</strong> 把关键额度与输出状态放进小窗口。需要更完整内容时可回到主控制台。</p>
         <p><strong>运行模式与外观</strong> 顶栏切换 Online、Hybrid、Offline，或通过调色板切换皮肤。<a class="text-link" href="#skins">看外观</a></p>
       </details>
-      <a class="text-link" href="ELI5.html">使用与构建指南</a>
     </section>
-    <section class="wrap release" id="release" aria-labelledby="release-title">
-      <div><h2 id="release-title">Dora Hub Public 1.0.1</h2><p>Apple Silicon / Intel · macOS 14+</p></div>
-      <div class="release-actions" id="download-links">
-        <p>DMG 使用本机签名。</p>
-        <a class="button primary" href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-arm64.dmg" download>Apple Silicon DMG</a>
-        <a class="button secondary" href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-x86_64.dmg" download>Intel DMG</a>
-        <a class="button secondary" href="https://dorahub.jiayustudio.dpdns.org/downloads/SHA256SUMS-intel.txt" download>Intel 校验值</a>
-        <a class="button secondary" href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" download>下载源码 ZIP</a>
-        <a class="button secondary" href="ELI5.html#build">查看构建方法</a>
+    <section class="wrap panel download" id="release">
+      <img src="media/dora-logo.png" width="82" height="82" loading="lazy" alt="">
+      <h2>下载 Dora Hub Public</h2><p>4.0.0　·　macOS 14 或更高版本</p>
+      <div class="actions">
+        <a class="button primary" download href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-4.0.0-arm64.dmg">Apple Silicon ↓</a>
+        <a class="button secondary" download href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-4.0.0-x86_64.dmg">Intel ↓</a>
       </div>
+      <div class="links"><a href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-4.0.0-source.zip" download>源码 ZIP</a><a href="https://dorahub.jiayustudio.dpdns.org/downloads/SHA256SUMS-4.0.0.txt">SHA-256</a><a href="https://github.com/JiayuStudio/dora-hub-public/releases/tag/v4.0.0">更新日志 ↗</a></div>
+      <small>本机临时签名，未经 Apple 公证。<a href="ELI5.html#build">从源码构建</a></small>
     </section>
   </main>
-  <footer class="wrap footer"><span lang="en">JIAYU STUDIO</span><a href="https://github.com/JiayuStudio/dora-hub-public">GitHub</a><a href="#top">回到顶部 ↑</a></footer>
+  <dialog id="viewer" aria-label="界面大图"><form method="dialog"><button aria-label="关闭">×</button></form><img alt=""></dialog>
+  <footer class="wrap"><span>JIAYU STUDIO</span><a href="https://github.com/JiayuStudio/dora-hub-public">GitHub ↗</a><a href="#top">回到顶部 ↑</a></footer>
 </body>
 </html>

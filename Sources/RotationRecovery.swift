@@ -54,7 +54,8 @@ final class RotationRecovery: @unchecked Sendable {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
         request.httpMethod = method
         if let key { request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
-        let session = URLSession(configuration: .ephemeral, delegate: ServiceRedirectGuard(), delegateQueue: nil)
+        let configuration = url.host == "chatgpt.com" ? URLSessionConfiguration.ephemeral : externalAPISessionConfiguration()
+        let session = URLSession(configuration: configuration, delegate: ServiceRedirectGuard(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         guard let (data, response) = try? await session.data(for: request), let status = (response as? HTTPURLResponse)?.statusCode else { return nil }
         return (status, data)

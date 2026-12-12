@@ -81,8 +81,19 @@ struct ServiceResponse {
 final class ServiceRedirectGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
 }
+
+func externalAPISessionConfiguration() -> URLSessionConfiguration {
+    let configuration = URLSessionConfiguration.ephemeral
+    // An explicit empty dictionary disables inherited HTTP proxies for this session.
+    // DNS and packet routing still come from macOS.
+    configuration.connectionProxyDictionary = [:]
+    return configuration
+}
+
 enum ServiceHTTP {
-    static func request(_ url: URL, token: String, body: [String: Any]? = nil, bareAuthorization: Bool = false, headers: [String: String] = [:], maximumBytes: Int = 256 * 1024) async throws -> ServiceResponse {
+    static func request(_ url: URL, token: String, body: [String: Any]? = nil, bareAuthorization: Bool = false,
+                        headers: [String: String] = [:], maximumBytes: Int = 256 * 1024,
+                        useSystemProxy: Bool = false) async throws -> ServiceResponse {
         var request = URLRequest(url: url)
         request.httpMethod = body == nil ? "GET" : "POST"
         if !token.isEmpty { request.setValue((bareAuthorization ? "" : "Bearer ") + token, forHTTPHeaderField: "Authorization") }
@@ -90,7 +101,8 @@ enum ServiceHTTP {
         for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
         if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body); request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         request.timeoutInterval = 15; request.cachePolicy = .reloadIgnoringLocalCacheData
-        let session = URLSession(configuration: .ephemeral, delegate: ServiceRedirectGuard(), delegateQueue: nil)
+        let configuration = useSystemProxy ? URLSessionConfiguration.ephemeral : externalAPISessionConfiguration()
+        let session = URLSession(configuration: configuration, delegate: ServiceRedirectGuard(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let (data, response) = try await session.data(for: request)
         guard data.count < maximumBytes, let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw AppFailure(message: "服务返回格式无法识别。") }

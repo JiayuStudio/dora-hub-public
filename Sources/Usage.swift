@@ -483,7 +483,7 @@ enum ProviderBalance {
         request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
         request.setValue("CodexAPI/0.6.4", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 15; request.cachePolicy = .reloadIgnoringLocalCacheData
-        let session = URLSession(configuration: .ephemeral, delegate: BalanceRedirectGuard(), delegateQueue: nil)
+        let session = URLSession(configuration: externalAPISessionConfiguration(), delegate: BalanceRedirectGuard(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let (data, response) = try await session.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -564,7 +564,7 @@ enum JuAPIBalance {
         }
         guard let key = try? String(contentsOf: paths.secret, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
               !key.isEmpty else { throw AppFailure(message: "请在 JuAPI 渠道设置填写 Key 后刷新余额。") }
-        let session = URLSession(configuration: .ephemeral, delegate: BalanceRedirectGuard(), delegateQueue: nil)
+        let session = URLSession(configuration: externalAPISessionConfiguration(), delegate: BalanceRedirectGuard(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let environment = ProcessInfo.processInfo.environment
         let fixture = environment["CODEX_API_TEST_HOME"].flatMap { testRoot -> URL? in

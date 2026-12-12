@@ -10,10 +10,15 @@ image=$2
 [[ "$image" == *.dmg && ! -e "$image" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist")" == app.dorahub.public ]]
 codesign --verify --deep --strict "$app"
+here=$(cd "$(dirname "$0")" && pwd -P)
+mkdir -p "$(dirname "$image")"
+[[ ! -L "$image" ]]
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-ditto --norsrc --noextattr --noacl "$app" "$stage/Dora Hub Public.app"
-ln -s /Applications "$stage/Applications"
-mkdir -p "$(dirname "$image")"
-hdiutil create -quiet -volname "Dora Hub Public" -srcfolder "$stage" -fs HFS+ -format UDZO "$image"
+mkdir "$stage/source"
+ditto --norsrc --noextattr --noacl "$app" "$stage/source/Dora Hub Public.app"
+ln -s /Applications "$stage/source/Applications"
+hdiutil makehybrid -quiet -hfs -hfs-volume-name 'Dora Hub Public' -o "$stage/hybrid.dmg" "$stage/source"
+python3 -B "$here/normalize-hfs.py" "$stage/hybrid.dmg" "$stage/normalized.dmg"
+hdiutil convert "$stage/normalized.dmg" -format UDZO -o "$image" -quiet
 hdiutil verify -quiet "$image"

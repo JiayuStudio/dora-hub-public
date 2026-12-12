@@ -8,6 +8,8 @@ SignalLaunch.swift
 SignalTeamDesk.swift
 SignalMaterial.swift
 SignalConsole.swift
+DoraOverview.swift
+DoraActivity.swift
 SignalHome.swift
 TeamInstrumentStyle.swift
 SignalQuotaMenu.swift

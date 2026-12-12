@@ -177,28 +177,41 @@ actor TeamModelCatalogSync {
     private var localStamp = ""
     private var state = TeamModelCatalogState()
 
+    // Fast metadata-only check. A changed local catalog does not shorten the remote 24h interval.
+    func needsRefresh(root: URL, home: URL, account: String?) -> Bool {
+        guard !busy, (try? BridgePolicy.read(root).enabled(.catalogSync)) != false else { return false }
+        let previous = TeamModelCatalogState.read(root)
+        return remoteDue(previous) || localStamp != fingerprint(root: root, home: home, account: account)
+    }
+
+    private func remoteDue(_ previous: TeamModelCatalogState) -> Bool {
+        let elapsed = Date().timeIntervalSince(max(lastRemote ?? .distantPast, previous.at ?? .distantPast))
+        return elapsed >= Self.interval || elapsed < -300
+    }
+
     func refresh(root: URL, home: URL, account: String?, force: Bool = false,
                  provider: TeamAPIProvider? = nil, localOnly: Bool = false) async -> TeamModelCatalogState {
         if busy { return TeamModelCatalogState.read(root) }
         guard localOnly || (try? BridgePolicy.read(root).enabled(.catalogSync)) != false else { return TeamModelCatalogState.read(root) }
         busy = true
         defer { busy = false }
-        state = TeamModelCatalogState.read(root)
+        // Keep the pending result local across suspension. A review publication may run in between.
+        var pending = TeamModelCatalogState.read(root)
         var didQuery = false
         if !localOnly, let provider {
             didQuery = true
-            state.issues.removeAll { $0.hasPrefix(provider.displayName(root) + " ") }
-            if let issue = await Self.refreshProvider(provider, root: root, manually: true) { state.issues.append(issue) }
-        } else if !localOnly && (force || Date().timeIntervalSince(lastRemote ?? state.at ?? .distantPast) >= Self.interval) {
+            pending.issues.removeAll { $0.hasPrefix(provider.displayName(root) + " ") }
+            if let issue = await Self.refreshProvider(provider, root: root, manually: true) { pending.issues.append(issue) }
+        } else if !localOnly && (force || remoteDue(pending)) {
             lastRemote = Date()
             didQuery = true
-            state.issues = []
+            pending.issues = []
             let pool = OfficialAccountPool(root: root, authFile: home.appendingPathComponent("auth.json"))
             for owner in teamAccounts(root) {
                 do {
                     guard let choice = try pool.choices(target: owner.id).first else { continue }
                     try await SavedOfficialAccountReader.shared.refreshModels(choice, root: root, sharedHome: home)
-                } catch { state.issues.append(teamPlanLabel(owner, planType: nil, primaryAccount: account) + " 目录暂不可读") }
+                } catch { pending.issues.append(teamPlanLabel(owner, planType: nil, primaryAccount: account) + " 目录暂不可读") }
             }
             let issues = await withTaskGroup(of: String?.self, returning: [String].self) { group in
                 for channel in TeamAPIProvider.providers(root) {
@@ -208,19 +221,24 @@ actor TeamModelCatalogSync {
                 for await issue in group { if let issue { issues.append(issue) } }
                 return issues.sorted()
             }
-            state.issues += issues
-            state.at = Date()
+            pending.issues += issues
+            pending.at = Date()
         }
         guard localOnly || (try? BridgePolicy.read(root).enabled(.catalogSync)) != false else { return TeamModelCatalogState.read(root) }
+        state = TeamModelCatalogState.read(root)
+        if didQuery {
+            state.issues = pending.issues
+            if provider == nil { state.at = pending.at }
+        }
         do {
-            let stamp = fingerprint(root: root, home: home, account: account)
-            if force || didQuery || localOnly || stamp != localStamp {
+            if force || didQuery || localOnly || fingerprint(root: root, home: home, account: account) != localStamp {
                 state.issues.removeAll { $0 == "目录尚未应用，上次目录已保留" || $0 == "Codex 的本机目录缓存暂未刷新" }
                 try publish(root: root, home: home, account: account)
-                localStamp = fingerprint(root: root, home: home, account: account)
                 try privateWrite(JSONEncoder().encode(state), to: root.appendingPathComponent("model-sync-state.json"))
+                localStamp = fingerprint(root: root, home: home, account: account)
             }
         } catch {
+            localStamp = ""
             state.issues.append("目录尚未应用，上次目录已保留")
         }
         return state
@@ -319,6 +337,7 @@ actor TeamModelCatalogSync {
 
     private func fingerprint(root: URL, home: URL, account: String?) -> String {
         var files = (TeamLiveModelCatalog.cacheNames + ["auth.json"]).map { home.appendingPathComponent($0) }
+        files.append(LibraryStore(root: root).paths(officialMultiProfile).catalog)
         files += ReviewModelProfile.files(root)
         files += ["juapi-settings.json", "switcher/accounts.json", "official-routing.json", TeamAPIModelSelection.filename, TeamAPIModelEdits.filename, TeamAPIChannel.filename, TeamModelOrder.filename]
             .map { root.appendingPathComponent($0) }

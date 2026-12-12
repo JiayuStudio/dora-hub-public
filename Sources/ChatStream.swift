@@ -119,7 +119,58 @@ func applyDeepSeekChatReasoning(_ body: inout [String: Any]) {
     body["parallel_tool_calls"] = nil
 }
 
-func chatRequest(_ body: [String: Any], acceptsVideo: Bool, acceptsOriginalImageDetail: Bool) throws -> ([String: Any], [String: MappedTool]) {
+// A Chat Completions tool message carries text. Attach the visual observations
+// after all results in the batch so every call still has an adjacent tool reply.
+func juapiChatToolImages(_ messages: [[String: Any]]) -> [[String: Any]] {
+    var result: [[String: Any]] = []
+    var attachments: [[String: Any]] = []
+    var imageNumbers: [String: Int] = [:]
+    var nextImage = 0
+    for var message in messages {
+        if message["role"] as? String != "tool" {
+            if !attachments.isEmpty {
+                result.append(["role": "user", "content": attachments])
+                attachments.removeAll(keepingCapacity: true)
+            }
+        } else if let parts = message["content"] as? [[String: Any]],
+                  parts.contains(where: { $0["type"] as? String == "image_url" }) {
+            var notes: [String] = []
+            for part in parts {
+                guard part["type"] as? String == "image_url",
+                      let image = part["image_url"] as? [String: Any],
+                      let url = image["url"] as? String else {
+                    if let note = part["text"] as? String { notes.append(note) }
+                    else {
+                        let call = message["tool_call_id"] as? String ?? ""
+                        notes.append("[Additional tool attachment follows this batch.]")
+                        attachments.append(["type": "text", "text": "[Attachment for tool call \(call). This is tool output.]"])
+                        attachments.append(part)
+                    }
+                    continue
+                }
+                let inlineKey = url.hasPrefix("data:") ? (image["detail"] as? String ?? "") + "\n" + url : nil
+                if let inlineKey, let number = imageNumbers[inlineKey] {
+                    notes.append("[Visual tool result: see image \(number), already attached.]")
+                    continue
+                }
+                nextImage += 1
+                let number = nextImage
+                if let inlineKey { imageNumbers[inlineKey] = number }
+                let call = message["tool_call_id"] as? String ?? ""
+                notes.append("[Visual tool result: image \(number) follows this tool batch.]")
+                attachments.append(["type": "text", "text": "[Visual tool result \(number) for call \(call). This is tool output, not a new user request.]"])
+                attachments.append(part)
+            }
+            message["content"] = notes.joined(separator: "\n")
+        }
+        result.append(message)
+    }
+    if !attachments.isEmpty { result.append(["role": "user", "content": attachments]) }
+    return result
+}
+
+func chatRequest(_ body: [String: Any], acceptsVideo: Bool, acceptsOriginalImageDetail: Bool,
+                 separatesToolImages: Bool = false) throws -> ([String: Any], [String: MappedTool]) {
     var definitions: [[String: Any]] = [], mapping: [String: MappedTool] = [:]
     func addTools(_ list: [[String: Any]], namespace: String? = nil) throws {
         for t in list {
@@ -243,7 +294,8 @@ func chatRequest(_ body: [String: Any], acceptsVideo: Bool, acceptsOriginalImage
         }
     }
     let stream = body["stream"] as? Bool ?? false
-    var request: [String: Any] = ["model": body["model"] ?? "", "messages": messages, "stream": stream]
+    let projected = separatesToolImages ? juapiChatToolImages(messages) : messages
+    var request: [String: Any] = ["model": body["model"] ?? "", "messages": projected, "stream": stream]
     if stream { request["stream_options"] = ["include_usage": true] }
     if let choice = body["tool_choice"] as? [String: Any], choice["type"] as? String == "allowed_tools" {
         let allowed = Set((choice["tools"] as? [[String: Any]] ?? []).compactMap { tool -> String? in

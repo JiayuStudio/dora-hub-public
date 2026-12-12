@@ -4,7 +4,7 @@ import SwiftUI
 let signalAmber = Color(nsColor:.secondaryLabelColor)
 let signalGood = Color(red:0.19,green:0.59,blue:0.40)
 let signalModes = ["Online","Hybrid","Offline"]
-let signalPanels = ["Token Bridge","任务","审核路由","用量情况","API 本地网关","本地模型","工具","资源","记忆"]
+let signalPanels = ["概览","请求记录","Token Bridge","任务","审核路由","用量情况","API 本地网关","本地模型","工具","资源","记忆"]
 let doraPanels = ["MCP 与 Skills","OpenViking","Codex Side","日志与诊断","设置"]
 
 @MainActor final class SignalData:ObservableObject {
@@ -13,7 +13,7 @@ let doraPanels = ["MCP 与 Skills","OpenViking","Codex Side","日志与诊断","
     @Published var resources=ReviewJSON()
     @Published var result=""
     @Published var message=""
-    @Published var page="Token Bridge"
+    @Published var page="概览"
     @Published var busy=false
     private var timer:Task<Void,Never>?
     func start(){
@@ -25,15 +25,32 @@ let doraPanels = ["MCP 与 Skills","OpenViking","Codex Side","日志与诊断","
             }
         }
     }
+    @Published private(set) var refreshError = ""
+    private var refreshing = false
+    private var refreshAgain = false
     func refresh() async {
-        do{
-            let pair=try await Task.detached {
-                (try ReviewDesk.request("signalInventory") as? ReviewJSON ?? [:],try ReviewDesk.request("signalResources") as? ReviewJSON ?? [:])
-            }.value
-            inventory=pair.0;resources=pair.1
-            let reported = pair.0["runMode"] as? String ?? ""
-            mode = reported == "Private" ? "Offline" : reported
-        }catch{message=error.localizedDescription}
+        // Coalesce periodic ticks and mutations. Discard responses predating a write.
+        if refreshing { refreshAgain = true; return }
+        refreshing = true
+        defer { refreshing = false }
+        repeat {
+            refreshAgain = false
+            do {
+                let pair = try await Task.detached(priority: .utility) {
+                    (try ReviewDesk.request("signalInventory") as? ReviewJSON ?? [:],
+                     try ReviewDesk.request("signalResources") as? ReviewJSON ?? [:])
+                }.value
+                if refreshAgain { continue }
+                inventory = pair.0
+                resources = pair.1
+                let reported = pair.0["runMode"] as? String ?? ""
+                let value = reported == "Private" ? "Offline" : reported
+                if mode != value { mode = value }
+                if !refreshError.isEmpty { refreshError = "" }
+            } catch {
+                if !refreshAgain { refreshError = error.localizedDescription }
+            }
+        } while refreshAgain && !Task.isCancelled
     }
     func call(_ op:String,_ args:ReviewJSON=[:],_ done:((Any)->Void)?=nil){
         guard !busy else{return};busy=true;message=""
@@ -258,9 +275,8 @@ struct SignalConsole:View {
     @ObservedObject var desk:ReviewDesk
     @Environment(\.signalSkin) private var skin
     @State private var teamSheet: SignalTeamCommand?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var orbitNavigation
-    private var orbit: Bool { skin == .orbitGlass }
+    @State private var focusID: String?
+    @State private var issuesOnly = false
     @StateObject private var mcp = DoraMCPModel()
     private var graphite: Bool { skin == .graphiteCoral }
     private var meterColor: Color { SignalMaterial.accent(for: skin) ?? signalGood }
@@ -273,70 +289,156 @@ struct SignalConsole:View {
         default: teamSheet=command
         }
     }
-    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.1" }
-    var body:some View {
-        VStack(spacing:0){
-            HStack(alignment:.center,spacing:12){
-                if let url=Bundle.main.url(forResource:"DoraMark",withExtension:"png"),let im=NSImage(contentsOf:url){Image(nsImage:im).resizable().scaledToFit().frame(width:42,height:42)}
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Dora Hub Public").font(.system(size: 24, weight: graphite ? .semibold : .heavy)).tracking(-0.7).lineLimit(1)
-                        .minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
-                    Text(orbit ? "Dora Hub · \(version)" : version).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 6)
-                ViewThatFits(in: .horizontal) {
-                    headerActions(compact: false).fixedSize()
-                    headerActions(compact: true).fixedSize()
-                }
-            }.padding(.horizontal,24).padding(.vertical,16)
-                .background(graphite ? SignalMaterial.graphiteSidebar : .clear)
-            if online || offline {
-                SignalLaunchNotice(launcher: SignalWindows.shared.teamRuntime(online).launcher)
-                    .padding(.horizontal, 24)
-            }
-            Divider().padding(.horizontal, graphite ? 0 : 22)
-            GeometryReader{g in HStack(spacing:0){
-                ScrollView { sidebar }.scrollIndicators(.hidden)
-                    .frame(width: g.size.width < 740 ? 112 : 151)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .background { if orbit { Color.clear.modifier(SoftFace(radius: 24)) } }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .strokeBorder(.white.opacity(orbit ? 0.23 : 0.16), lineWidth: 1).allowsHitTesting(false)
-                    }
-                    .shadow(color: .black.opacity(0.10), radius: 16, y: 7)
-                    .padding(.leading, 14).padding(.vertical, 15)
-                ScrollView{VStack(alignment:.leading,spacing:14){
-                    Text(data.page).font(.system(size:33,weight:.semibold,design:graphite ? .default : .rounded)).accessibilityAddTraits(.isHeader)
+    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? PublicEdition.version }
+    @State private var search = ""
+    @FocusState private var searchFocused: Bool
+    @State private var hideRail = false
+    @State private var forceRail = false
+    private var searchKey: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var runtime: SignalTeamRuntime { SignalWindows.shared.teamRuntime(online) }
+    private var tint: Color { SignalMaterial.accent(for: skin) ?? SignalMaterial.orbitCyan }
+    private let groups: [(String,[String])] = [
+        ("运行",["概览","请求记录","Token Bridge","用量情况"]),
+        ("工作",["任务","审核路由","Codex Side","API 本地网关","本地模型"]),
+        ("扩展",["MCP 与 Skills","OpenViking","记忆","工具","资源"]),
+        ("系统",["日志与诊断","设置"])
+    ]
+    private static let sidebarIcons = [
+        "概览":"square.grid.2x2","请求记录":"waveform.path.ecg",
+        "Token Bridge":"gauge.with.dots.needle.50percent","任务":"checklist",
+        "审核路由":"arrow.triangle.branch","用量情况":"chart.bar",
+        "API 本地网关":"network","本地模型":"cpu","工具":"wrench.and.screwdriver",
+        "资源":"memorychip","记忆":"tray.full","MCP 与 Skills":"puzzlepiece.extension",
+        "OpenViking":"externaldrive","Codex Side":"macwindow.on.rectangle",
+        "日志与诊断":"stethoscope","设置":"gearshape"
+    ]
+    private func label(_ name: String) -> String { name == "Token Bridge" ? "额度管理" : name }
+    private func matches(_ name: String) -> Bool {
+        searchKey.isEmpty || (name + " " + label(name)).localizedCaseInsensitiveContains(searchKey)
+    }
+    private var management: [(SignalTeamCommand, String, String)] {
+        SignalManagementLinks.items.filter { matches($0.1) || matches($0.0.title) }
+    }
+    private func navigate(_ page: String) {
+        focusID = nil
+        issuesOnly = false
+        data.page = page
+        data.result = ""
+        clearSearch()
+    }
+    private func clearSearch() {
+        search = ""
+        searchFocused = false
+        forceRail = false
+    }
+    private func submitSearch() {
+        guard !searchKey.isEmpty else { return }
+        if let page = groups.flatMap({$0.1}).first(where: matches) { navigate(page) }
+        else if matches("原启动器") && management.isEmpty { clearSearch(); SignalWindows.shared.openLegacyLauncher() }
+        else if let item = management.first, online || !item.0.requiresOnline {
+            clearSearch()
+            openTeam(item.0)
+        }
+    }
+    var body: some View {
+        GeometryReader { g in
+            let small = g.size.width < 812
+            let rail = small ? forceRail : !hideRail
+            let inset: CGFloat = g.size.width < 920 ? 16 : 24
+            HStack(spacing: 0) {
+                if rail && !small { sidebar.frame(width: g.size.width < 960 ? 182 : 196) }
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 12) {
+                        Button {
+                            if small { forceRail.toggle() } else { hideRail.toggle() }
+                            if rail { clearSearch() }
+                        } label: {
+                            Image(systemName: "sidebar.left").font(.title3)
+                        }.buttonStyle(.plain).help("切换侧栏").accessibilityLabel("切换侧栏")
+                        Text(label(data.page)).font(.system(size: 20, weight: .bold))
+                            .lineLimit(1).minimumScaleFactor(0.75).accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: 0)
+                        ViewThatFits(in: .horizontal) {
+                            headerActions(compact: false).fixedSize()
+                            headerActions(compact: true).fixedSize()
+                            Menu("操作") { headerActions(compact: false) }.fixedSize()
+                        }
+                    }.padding(.horizontal, inset).frame(height: 64)
                     Divider()
-                    switch data.page {
-                    case "Token Bridge":
-                        let runtime = SignalWindows.shared.teamRuntime(online)
-                        SignalHomeView(monitor: runtime.monitor, preferences: runtime.home, online: online,
-                                       openChannels: { data.page = "API 本地网关" })
-                    case "用量情况": SignalUsageActivity()
-                    case "API 本地网关":
-                        let runtime = SignalWindows.shared.teamRuntime(online)
-                        TeamGatewayView(monitor: runtime.gateway, standalone: false, channels: runtime.monitor, canEditChannels: online)
-                    case "任务":tasks
-                    case "审核路由": SignalReviewStudio(data: data, desk: desk)
-                    case "本地模型": DoraLocalModelsView()
-                    case "工具":tools
-                    case "资源":resources
-                    case "记忆": SignalMemoryView(data: data)
-                    case "MCP 与 Skills": DoraMCPView(model: mcp, page: .services)
-                    case "OpenViking": DoraVikingView()
-                    case "Codex Side": CodexSideView()
-                    case "日志与诊断": DoraMCPView(model: mcp, page: .diagnostics)
-                    case "设置": DoraMCPView(model: mcp, page: .settings)
-                    default: EmptyView()
+                    if online || offline {
+                        SignalLaunchNotice(launcher: runtime.launcher).padding(.horizontal, inset)
                     }
-                    if !data.message.isEmpty {Text(data.message).foregroundStyle(SignalMaterial.warning(for: skin)).textSelection(.enabled)}
-                    if !desk.error.isEmpty {Text(desk.error).foregroundStyle(SignalMaterial.warning(for: skin)).textSelection(.enabled)}
-                    if !data.result.isEmpty {Text(data.result).font(.system(.caption,design:.monospaced)).textSelection(.enabled)}
-                }.padding(24).frame(maxWidth:.infinity,alignment:.leading)}
-            }}
-        }.background(SignalSurface()).buttonStyle(SoftButton()).modifier(SignalTeamPresentation(sheet:$teamSheet,online:online,getRuntime:{SignalWindows.shared.teamRuntime(online)}))
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            warnings
+                            pageContent
+                            if !data.result.isEmpty { Text(data.result).font(.system(.caption,design:.monospaced)).textSelection(.enabled) }
+                        }.padding(inset).frame(maxWidth: .infinity, alignment: .leading)
+                    }.id(data.page)
+                }.frame(maxWidth: .infinity)
+            }
+            .overlay(alignment: .leading) {
+                if small && forceRail {
+                    ZStack(alignment:.leading) {
+                        Color.black.opacity(0.26).onTapGesture { clearSearch() }
+                        sidebar.frame(width:196).shadow(color: .black.opacity(0.18),radius:12,x:6)
+                    }
+                }
+            }
+            .background {
+                Group {
+                    Button("查找功能") {
+                        hideRail = false
+                        forceRail = true
+                        DispatchQueue.main.async { searchFocused = true }
+                    }.keyboardShortcut("k", modifiers: .command)
+                    ForEach(Array(groups[0].1.enumerated()), id: \.offset) { i, name in
+                        Button(label(name)) { navigate(name) }
+                            .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: .command)
+                    }
+                }.frame(width:0,height:0).opacity(0).accessibilityHidden(true)
+            }
+        }
+        .background(SignalSurface()).buttonStyle(SoftButton())
+        .modifier(SignalTeamPresentation(sheet:$teamSheet,online:online,getRuntime:{runtime}))
+    }
+    @ViewBuilder private var warnings: some View {
+        ForEach(Array([data.refreshError, data.message, desk.error].enumerated()),id: \.offset) { _, message in
+            if !message.isEmpty {
+                Label(message,systemImage:"exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(SignalMaterial.warning(for:skin)).textSelection(.enabled)
+            }
+        }
+    }
+    @ViewBuilder private var pageContent: some View {
+        switch data.page {
+        case "概览": DoraOverview(monitor: runtime.monitor, online: online, navigate: navigate, open: openTeam) { id, problems in
+            navigate("请求记录")
+            focusID = id
+            issuesOnly = problems
+        }
+        case "请求记录": DoraActivity(monitor: runtime.monitor, focusID: focusID, problemsOnly: issuesOnly)
+        case "Token Bridge":
+            let runtime = SignalWindows.shared.teamRuntime(online)
+            SignalHomeView(monitor: runtime.monitor, preferences: runtime.home, online: online,
+                           openChannels: { data.page = "API 本地网关" })
+        case "用量情况": SignalUsageActivity()
+        case "API 本地网关":
+            let runtime = SignalWindows.shared.teamRuntime(online)
+            TeamGatewayView(monitor: runtime.gateway, standalone: false, channels: runtime.monitor, canEditChannels: online)
+        case "任务":tasks
+        case "审核路由": SignalReviewStudio(data: data, desk: desk)
+        case "本地模型": DoraLocalModelsView()
+        case "工具":tools
+        case "资源":resources
+        case "记忆": SignalMemoryView(data: data)
+        case "MCP 与 Skills": DoraMCPView(model: mcp, page: .services)
+        case "OpenViking": DoraVikingView()
+        case "Codex Side": CodexSideView()
+        case "日志与诊断": DoraMCPView(model: mcp, page: .diagnostics)
+        case "设置": DoraMCPView(model: mcp, page: .settings)
+        default: EmptyView()
+        }
     }
     private func headerActions(compact: Bool) -> some View {
         HStack(spacing: compact ? 7 : 10) {
@@ -368,57 +470,88 @@ struct SignalConsole:View {
             else { Text(title) }
         }.help(command.title).accessibilityLabel(title)
     }
-
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            sidebarButton("Token Bridge")
-            ForEach(doraPanels, id: \.self, content: sidebarButton)
-            Divider().padding(.vertical, 5)
-            ForEach(signalPanels.dropFirst(), id: \.self, content: sidebarButton)
-            Divider().padding(.vertical, 5)
-            SignalManagementLinks(online: online, open: openTeam)
-            Divider().padding(.vertical, 5)
-            Button("原启动器") { SignalWindows.shared.openLegacyLauncher() }
-                .font(.caption).buttonStyle(.borderless).padding(6)
-        }.padding(9)
-    }
-
-    private func sidebarButton(_ name: String) -> some View {
-        let selected = data.page == name
-        return Button {
-            withAnimation(orbit && !reduceMotion ? .spring(response: 0.29, dampingFraction: 0.87) : nil) {
-                data.page = name
-            }
-            data.result = ""
-        } label: {
-            Label(name, systemImage: Self.sidebarIcons[name] ?? "square")
-                .font(.callout.weight(selected ? .semibold : .regular))
-                .lineLimit(1).minimumScaleFactor(0.74)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8).padding(.vertical, 7)
-                .foregroundStyle(selected && orbit ? SignalMaterial.orbitCyan : Color.primary)
-                .background {
-                    if selected && orbit {
-                        Color.clear.modifier(SoftFace(inset: true, radius: 11, accent: true))
-                            .matchedGeometryEffect(id: "orbit-selection", in: orbitNavigation)
-                    } else if selected {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.primary.opacity(0.12))
-                    }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 9) {
+                if let mark = Self.mark {
+                    Image(nsImage: mark).resizable().scaledToFit().frame(width: 36,height:36)
                 }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+                VStack(alignment:.leading,spacing:2) {
+                    Text("Dora Hub Public").font(.system(size:14,weight:.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text("v\(version)").font(.system(size:11,weight:.medium)).foregroundStyle(.white.opacity(0.64))
+                }
+            }.padding(.horizontal,16).frame(height:68)
+            HStack(spacing:6) {
+                Image(systemName:"magnifyingglass")
+                TextField("查找功能", text:$search).textFieldStyle(.plain)
+                    .focused($searchFocused).onSubmit(submitSearch).onExitCommand { clearSearch() }
+                if search.isEmpty { Text("⌘K").font(.caption) }
+                else { Button { clearSearch() } label: { Image(systemName:"xmark.circle.fill") }.buttonStyle(.plain).accessibilityLabel("清除") }
+            }.font(.callout).foregroundStyle(.white.opacity(0.82))
+                .padding(.horizontal,9).frame(height:30)
+                .background(.white.opacity(searchFocused ? 0.15 : 0.08),in:RoundedRectangle(cornerRadius:8))
+                .padding(.horizontal,12).padding(.bottom,6)
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(alignment:.leading, spacing:1) {
+                        ForEach(groups, id:\.0) { group in
+                            let names = group.1.filter(matches)
+                            if !names.isEmpty {
+                                sectionTitle(group.0)
+                                ForEach(names, id:\.self) { name in
+                                    Button { navigate(name) } label: {
+                                        railLabel(label(name), Self.sidebarIcons[name] ?? "square", selected: data.page == name)
+                                    }.buttonStyle(.plain).id(name)
+                                        .accessibilityAddTraits(data.page == name ? .isSelected : [])
+                                }
+                            }
+                        }
+                        if !management.isEmpty || matches("原启动器") {
+                            sectionTitle("管理")
+                            ForEach(management, id:\.0) { command, name, icon in
+                                let blocked = command.requiresOnline && !online
+                                Button { clearSearch(); openTeam(command) } label: {
+                                    railLabel(name,icon,selected:false,link:true)
+                                }.buttonStyle(.plain).disabled(blocked).opacity(blocked ? 0.5 : 1)
+                                    .help(blocked ? "在 Online 或 Hybrid 模式打开" : command.title)
+                            }
+                            if matches("原启动器") {
+                                Button { clearSearch(); SignalWindows.shared.openLegacyLauncher() } label: {
+                                    railLabel("原启动器","macwindow",selected:false,link:true)
+                                }.buttonStyle(.plain)
+                            }
+                        } else if !groups.flatMap({$0.1}).contains(where:matches) {
+                            Text("未找到功能").font(.callout).padding()
+                        }
+                    }.padding(.horizontal,10).padding(.bottom,15)
+                }.scrollIndicators(.automatic)
+                    .onChange(of:data.page) { _,name in reader.scrollTo(name) }
+                    .onAppear { reader.scrollTo(data.page) }
+                }
+        }.frame(maxHeight:.infinity,alignment:.top)
+            .foregroundStyle(.white).environment(\.colorScheme,.dark)
+            .background(LinearGradient(colors: graphite || skin == .blackOrange
+                                       ? [SignalMaterial.graphiteSidebar,.black]
+                                       : [Color(red:0.075, green:0.136, blue:0.254),Color(red:0.036,green:0.067,blue:0.145)],
+                                       startPoint:.topLeading,endPoint:.bottomTrailing))
     }
-
-    private static let sidebarIcons = [
-        "Token Bridge": "gauge.with.dots.needle.50percent", "任务": "checklist",
-        "审核路由": "point.3.connected.trianglepath.dotted", "用量情况": "chart.bar",
-        "API 本地网关": "network", "本地模型": "cpu", "工具": "wrench.and.screwdriver",
-        "资源": "chart.bar.xaxis", "记忆": "tray.full",
-        "MCP 与 Skills": "point.3.filled.connected.trianglepath.dotted", "OpenViking": "externaldrive",
-        "Codex Side": "macwindow.on.rectangle", "日志与诊断": "waveform.path", "设置": "gearshape"
-    ]
+    private static let mark = Bundle.main.url(forResource:"DoraMark",withExtension:"png").flatMap { NSImage(contentsOf:$0) }
+    private func sectionTitle(_ title:String) -> some View {
+        Text(title).font(.system(size:11,weight:.medium)).foregroundStyle(.white.opacity(0.57))
+            .padding(.horizontal,10).padding(.top,11).padding(.bottom,5)
+    }
+    private func railLabel(_ title:String,_ icon:String,selected:Bool,link:Bool = false) -> some View {
+        HStack(spacing:9) {
+            Image(systemName:icon).frame(width:18).foregroundStyle(selected ? tint : .white.opacity(0.74))
+            Text(title).lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength:1)
+            if link { Image(systemName:"arrow.up.right").font(.caption2).foregroundStyle(.white.opacity(0.45)) }
+        }.font(.system(size:13,weight:selected ? .semibold : .regular))
+            .padding(.horizontal,10).frame(height:31)
+            .foregroundStyle(selected ? tint : .white.opacity(0.91))
+            .background(selected ? tint.opacity(0.15) : .clear, in:RoundedRectangle(cornerRadius:8,style:.continuous))
+            .contentShape(Rectangle())
+    }
     private var tasks: some View {
         VStack(alignment: .leading, spacing: 14) {
             ViewThatFits(in: .horizontal) {

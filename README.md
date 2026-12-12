@@ -1,71 +1,66 @@
 <p align="center">
-  <img width="96" height="96" src="Resources/Brand/DoraMark.png" alt="哆啦中枢公开版图标">
+  <a href="https://dorahub.jiayustudio.dpdns.org"><img src="Website/media/cover.png" width="100%" alt="Dora Hub Public 4.0 · 多开 Codex、切换官方账号、接入其他 AI Plan 与本地网关"></a>
+</p>
+<p align="center">
+  <b>macOS 14+　·　Apple Silicon / Intel　·　v4.0.0</b><br><br>
+  <a href="https://github.com/JiayuStudio/dora-hub-public/releases/download/v4.0.0/Dora-Hub-Public-4.0.0-arm64.dmg"><b>下载 Apple Silicon 版</b></a>　 ·　
+  <a href="https://github.com/JiayuStudio/dora-hub-public/releases/download/v4.0.0/Dora-Hub-Public-4.0.0-x86_64.dmg"><b>下载 Intel 版</b></a>　 ·　
+  <a href="https://dorahub.jiayustudio.dpdns.org/#trailer">观看 90 秒宣传片</a>　 ·　
+  <a href="https://dorahub.jiayustudio.dpdns.org/ELI5.html#setup">使用指南</a>
 </p>
 
 # Dora Hub Public · 哆啦中枢公开版
 
-**多个官方 Codex 账号，像模型一样随时切换。**
+让官方 Codex 主窗口继续当前工作，同时在另一套工作区使用独立的渠道、工具和会话。
 
-- **官方账号切换**。添加多个官方账号，在 Codex 模型菜单选择账号线路，下一轮接着当前会话。 [查看用法](https://dorahub.jiayustudio.dpdns.org/ELI5.html#official-accounts)
-- **接入其他 AI Plan**。用阶跃星辰 Step Plan、MiniMax M Plan、智谱 GLM Coding Plan 的套餐凭据，在多开 Codex 里选用模型。也可接入 DeepSeek 官方按量 API。 [查看用法](https://dorahub.jiayustudio.dpdns.org/ELI5.html#ai-plans)
-- **本地网关给其他 Agent 用**。发布选定的 API 模型。同一台 Mac 上的其他 Agent 可以用网关地址与专用密钥调用。 [查看用法](https://dorahub.jiayustudio.dpdns.org/ELI5.html#local-gateway)
+| 在 Mac 上做什么 | 从哪里开始 |
+| --- | --- |
+| [切换官方 Codex 账号 ↗](https://dorahub.jiayustudio.dpdns.org/ELI5.html#official-accounts) | 在「账号管理」添加官方登录。在模型菜单选账号线路，下一轮接着当前会话。 |
+| [多开 Codex ↗](https://dorahub.jiayustudio.dpdns.org/ELI5.html#multi-codex) | 通过「Codex Side」启动独立窗口。使用自己发布的渠道模型，可免登录 ChatGPT。 |
+| [接入其他 AI Plan ↗](https://dorahub.jiayustudio.dpdns.org/ELI5.html#ai-plans) | 配置阶跃星辰、MiniMax、智谱等套餐凭据，也可接入 DeepSeek 官方按量 API。 |
+| [让其他 Agent 共用本地网关 ↗](https://dorahub.jiayustudio.dpdns.org/ELI5.html#local-gateway) | 勾选要发布的渠道模型。其他本机 Agent 用网关地址和专用密钥接入。 |
 
-**多开 Codex** 可与官方主窗口并行，拥有独立会话、设置、扩展和工作区。 [启动方法](https://dorahub.jiayustudio.dpdns.org/ELI5.html#multi-codex)
+## 4.0 · 看见每一次请求
 
-**v1.0.1** · **macOS 14+** · **Apple Silicon / Intel**
+[![公开版 4.0 主桥概览，合成回执演示](Website/media/console.png)](Website/media/console.png)
 
-[项目主页](https://dorahub.jiayustudio.dpdns.org/) · [Releases 与安装包](https://github.com/JiayuStudio/dora-hub-public/releases/tag/v1.0.1) · [零基础使用与构建](Docs/ELI5.md) · [更新日志](CHANGELOG.md) · [问题反馈](https://github.com/JiayuStudio/dora-hub-public/issues)
+**⌘1 概览**　比较最近 20、50 或 100 条请求的完成率与首响中位数。点击异常可以直接定位回执。图中为演示数据。
 
-[![哆啦中枢公开版主控制台，侧边栏提供模型接入、任务与审核、工具和本机管理入口](Website/media/console.png)](Website/media/console.png)
+**⌘2 请求记录**　在记录内按 ⌘F 搜索模型、渠道或 HTTP 状态码，查看计时、用量和经过筛选的诊断字段。主桥样本只包括官方账号和第三方 API。
 
-[![90 秒宣传片 · Dora 轨道玻璃](Website/media/trailer.png)](https://dorahub.jiayustudio.dpdns.org/#trailer)
+**⌘3 额度管理　·　⌘4 用量情况**　把常用渠道拖到额度列表。按 ⌘K 可找其他功能。
 
-[观看新版宣传片](https://dorahub.jiayustudio.dpdns.org/#trailer) · [从 GitHub 下载 MP4](https://github.com/JiayuStudio/dora-hub-public/releases/download/v1.0.1/Dora-Hub-Public-Trailer.mp4) · [看全部 19 个侧边栏入口](https://dorahub.jiayustudio.dpdns.org/#modules)
+[查看请求记录](Website/media/activity.png)　·　[怎样读懂回执](https://dorahub.jiayustudio.dpdns.org/ELI5.html#receipts)　·　[更新日志](CHANGELOG.md)
 
-## 你能用它做什么
+## 90 秒体验
 
-- **管理本地模型。** 查看权重下载、校验和加载状态，连接本机推理工具。
-- **在浮窗看发生了什么。** 看 CPU、GPU、内存、磁盘，以及观察到的 MCP、OpenViking 调用和额度。迷你 Westworld 用粒子呈现请求、回复与工具事件，已发射的粒子沿直线到达对应接收口后再消散。
-- **为两个客户端分别装工具。** 公开版主客户端和多开 Codex 各有自己的 MCP 与 Skills 清单。可导入自己的工具和工作方法，按需要配置 OpenViking。
-- **建立可回看过程的审核任务。** 配置审核角色、权限、策略和模型。在线、混合或离线取决于任务设置，通过状态和回执查看执行过程。
+[![播放 Dora Hub Public 4.0 宣传片](Website/media/trailer.png)](https://dorahub.jiayustudio.dpdns.org/#trailer)
 
-## 外观
-
-主控制台右上角的调色板提供 **Dora 轨道玻璃、SIGNAL 新拟态、深蓝新拟态、黑橙新拟态、石墨珊瑚**。从侧边栏打开「原启动器」，其「皮肤」菜单还提供 **仪表蓝、马克笔**。
-
-[![七套外观预览](Website/media/skins/preview.png)](https://dorahub.jiayustudio.dpdns.org/#skins)
-
-[切换方法与实现原理](https://dorahub.jiayustudio.dpdns.org/ELI5.html#skins)
+[播放与章节选择](https://dorahub.jiayustudio.dpdns.org/#trailer)　·　[下载 MP4](https://github.com/JiayuStudio/dora-hub-public/releases/download/v4.0.0/Dora-Hub-Public-4.0.0-Trailer.mp4)　·　[七种外观](https://dorahub.jiayustudio.dpdns.org/#skins)　·　[访问官网](https://dorahub.jiayustudio.dpdns.org/)
 
 ## 安装
 
-| Release 资产 | 用途 |
-| --- | --- |
-| `Dora-Hub-Public-1.0.1-arm64.dmg` | Apple Silicon 拖放安装包 |
-| `Dora-Hub-Public-1.0.1-x86_64.dmg` | Intel 拖放安装包，需 macOS 14 或更高版本 |
-| `SHA256SUMS-intel.txt` | Intel 安装包的 SHA-256 校验值 |
-| `Dora-Hub-Public-1.0.1-source.zip` | 可独立构建的源码归档 |
-| `SHA256SUMS.txt` | 安装包与源码归档的 SHA-256 校验清单 |
+两个安装包均要求 macOS 14 或更新版本，使用临时签名，未经 Apple 公证。下载符合处理器架构的 DMG，打开并将 App 拖入「应用程序」。如果系统拦截，可从可信来源取得源码并在本机构建。
 
-单独上传的源码 ZIP 提供构建所需的代码、依赖与说明。GitHub 自动生成的 `Source code (zip)` 是版本标签对应的完整仓库快照，含站点素材与本 README 中的界面截图。
+多开功能依赖官方 Codex 桌面客户端。审核、扩展管理和本地模型功能依赖 Python 3 及相应运行时。账号、渠道、模型权重、MCP、Skills 和 OpenViking 连接由使用者自行配置。
 
-从 [v1.0.1](https://github.com/JiayuStudio/dora-hub-public/releases/tag/v1.0.1) 取得相应的文件。若要核验，将校验清单和已下载的资产放在同一目录，Apple Silicon 和源码包运行 `shasum -a 256 -c --ignore-missing SHA256SUMS.txt`，Intel 版运行 `shasum -a 256 -c SHA256SUMS-intel.txt`。双击 DMG，将 **Dora Hub Public.app** 拖入「应用程序」，弹出磁盘映像，再从「应用程序」打开。
+[下载页](https://github.com/JiayuStudio/dora-hub-public/releases/tag/v4.0.0)　·　[精简源码包](https://github.com/JiayuStudio/dora-hub-public/releases/download/v4.0.0/Dora-Hub-Public-4.0.0-source.zip)　·　[SHA-256 清单](https://github.com/JiayuStudio/dora-hub-public/releases/download/v4.0.0/SHA256SUMS.txt)
 
-请按 Mac 的处理器选择安装包。Apple Silicon 和 Intel 版均需要 macOS 14 或更高版本。当前构建使用本机临时签名，尚未经 Apple 公证。若系统拦截，建议从可信源码按下文构建。多开 Codex 依赖独立安装的官方 Codex 桌面客户端，审核、扩展管理和本地模型管理需要 Python 3，实际离线推理还需要兼容权重与运行时。
+把需要核对的下载文件与校验清单放在同一目录，运行以下命令计算已下载的 DMG 的摘要，与清单同名行比对。清单同时包含两种架构、源码和影片。
 
-## 快速上手
+```sh
+shasum -a 256 Dora-Hub-Public-4.0.0-*.dmg
+```
 
-[官方账号、AI Plan、本地网关和多开 Codex](https://dorahub.jiayustudio.dpdns.org/ELI5.html#setup)
+<details>
+<summary><b>展开全部功能与操作入口</b></summary>
 
-[![运行记录展示 Codex 原生引擎返回的四个演示模型，orbit-code 的流式回执及完成状态](Website/media/codex-proof.png)](Website/media/codex-proof.png)
-
-图中模型目录和回执由官方 Codex app-server 的实际返回绘制。测试通过本机 Bridge 使用合成上游，选中 `orbit-code` 后收到完整流式回复，并观察到两套 Codex 进程。
-
-## 侧边栏功能
 
 | 入口 | 首次使用时在哪里操作 |
 | --- | --- |
-| **Token Bridge** | 查看账号和渠道额度，把常用项拖入首页。首页最多七项。 |
+| **概览** | 查看主桥回执与渠道表现。 |
+| **请求记录** | 搜索、筛选、展开回执并复制脱敏摘要。 |
+| **额度管理** | 查看账号和渠道额度，拖动排列最多七项。 |
 | **MCP 与 Skills** | 选主客户端或多开 Codex，导入 MCP JSON 或含 `SKILL.md` 的目录，再重开对应客户端。MCP 支持 stdio 和可流式 HTTP。 |
 | **OpenViking** | 为需要的实例导入包含 `url` 和 `api_key` 的本机连接。按需选 HTTP 调用日志与自己的 LaunchAgent。 |
 | **多开 Codex** | 启动独立 Codex 窗口，通过 Bridge 访问已配置并发布的对话模型。 |
@@ -89,7 +84,9 @@
 
 [![迷你 Westworld 将合成请求事件画为出发到对应接收口的原生粒子轨迹](Website/media/westworld.png)](Website/media/westworld.png)
 
-浮窗卡片读取本机状态、已配置的服务和已观测的调用。MCP 计数依赖客户端回执，OpenViking 计数依赖选定的服务日志。[查看原生粒子回放](https://dorahub.jiayustudio.dpdns.org/#interface) · [查看离线模型界面](Website/media/local.png)
+浮窗卡片读取本机状态、已配置的服务和已观测的调用。MCP 计数依赖客户端回执，OpenViking 计数依赖选定的服务日志。[查看原生粒子回放](https://dorahub.jiayustudio.dpdns.org/#monitor) · [查看离线模型界面](Website/media/local.png)
+
+</details>
 
 ## 工作原理与数据范围
 
@@ -122,6 +119,7 @@ open ".build/Dora Hub Public.app"
 ```sh
 python3 Tests/smoke.py ".build/Dora Hub Public.app"
 python3 Tests/smoke.py ".build/Dora Hub Public.app" --desktop
+python3 Tests/bridge_recovery.py ".build/Dora Hub Public.app"
 python3 Tests/extensions.py
 python3 Tests/public_openviking.py
 ```

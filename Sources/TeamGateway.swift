@@ -258,7 +258,7 @@ extension Bridge {
             reply(connection, code: 503, content: Data("{\"error\":{\"message\":\"本地 API 网关已关闭\"}}".utf8)); return
         }
         if method == "GET" && path == "/v1/health" {
-            let state: [String: Any] = ["service": "dora-public-api-gateway", "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.1",
+            let state: [String: Any] = ["service": "dora-public-api-gateway", "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? PublicEdition.version,
                                        "model_selection": true, "model_management": true, "reasoning_metadata": true, "route_aliases": true,
                                        "pid": ProcessInfo.processInfo.processIdentifier]
             reply(connection, code: 200, content: try! JSONSerialization.data(withJSONObject: state)); return
@@ -405,7 +405,7 @@ extension Bridge {
         event.role = "gateway"
         event.reasoningEffort = gatewayEffort(service.payload)
         journal.record(event)
-        let configuration = URLSessionConfiguration.ephemeral
+        let configuration = externalAPISessionConfiguration()
         configuration.timeoutIntervalForRequest = service.request.timeoutInterval
         let session = URLSession(configuration: configuration, delegate: ServiceRedirectGuard(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }

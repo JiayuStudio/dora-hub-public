@@ -110,7 +110,7 @@ struct SignalTeamSheet: View {
 struct SignalManagementLinks: View {
     let online: Bool
     let open: (SignalTeamCommand) -> Void
-    private let items: [(SignalTeamCommand, String, String)] = [
+    static let items: [(SignalTeamCommand, String, String)] = [
         (.accounts, "账号管理", "person.crop.circle"),
         (.models, "模型排序", "list.number"),
         (.channels, "API 渠道", "point.3.connected.trianglepath.dotted"),
@@ -118,7 +118,7 @@ struct SignalManagementLinks: View {
     ]
 
     var body: some View {
-        ForEach(items, id: \.0) { command, label, icon in
+        ForEach(Self.items, id: \.0) { command, label, icon in
             Button { open(command) } label: {
                 Label(label, systemImage: icon)
                     .font(.callout).lineLimit(1).minimumScaleFactor(0.74)

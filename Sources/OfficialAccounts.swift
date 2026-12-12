@@ -53,6 +53,96 @@ enum OfficialRequestCorrection: String {
     }
 }
 
+enum JuAPIRequestCorrection: String {
+    case effort = "reasoning_effort"
+    case effortResponses = "reasoning.effort"
+    case streamOptions = "stream_options"
+    case includeUsage = "stream_options.include_usage"
+    case outputLimit = "max_tokens"
+
+    var field: String {
+        self == .effortResponses ? "reasoning.effort" : self == .includeUsage ? "stream_options" : rawValue
+    }
+
+    func apply(to body: [String: Any], chat: Bool) -> [String: Any]? {
+        var next = body
+        switch self {
+        case .effortResponses:
+            guard !chat, var reasoning = next["reasoning"] as? [String: Any],
+                  reasoning.removeValue(forKey: "effort") != nil else { return nil }
+            next["reasoning"] = reasoning.isEmpty ? nil : reasoning
+        case .effort, .streamOptions, .includeUsage:
+            guard chat, next.removeValue(forKey: field) != nil else { return nil }
+        case .outputLimit:
+            guard chat, next["max_completion_tokens"] == nil,
+                  let limit = next.removeValue(forKey: rawValue) else { return nil }
+            next["max_completion_tokens"] = limit
+        }
+        return next
+    }
+}
+
+enum UpstreamRequestProblem {
+    case context, payload, model, tools, input, contentPolicy
+
+    var notice: String {
+        switch self {
+        case .context: return "本轮上下文超过渠道允许的长度。可先压缩原对话再继续。"
+        case .payload: return "本轮请求体超过渠道允许的大小。可减少附件或压缩原对话后继续。"
+        case .model: return "该渠道当前拒绝此模型，请核对模型目录或渠道权限。"
+        case .tools: return "该渠道拒绝工具定义或工具历史，请核对工具兼容性。"
+        case .input: return "该渠道拒绝当前输入格式，请核对消息与附件。"
+        case .contentPolicy: return "该渠道的内容政策拒绝了本轮请求。"
+        }
+    }
+}
+
+private func juapiErrorDiagnostic(object: [String: Any], response: [String: Any],
+                                  error: [String: Any], headers: HTTPURLResponse,
+                                  credential: String?) -> JuAPIErrorDiagnostic? {
+    func safe(_ source: String?, pattern: String, maxLength: Int) -> String? {
+        guard let source, !source.isEmpty, source.utf8.count <= maxLength,
+              !source.contains(where: { $0.isWhitespace }),
+              source.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        let folded = source.lowercased()
+        guard !["sk-", "sk_", "api-key-", "apikey_", "bearer_", "ghp_", "eyj"].contains(where: folded.hasPrefix),
+              credential.map({ $0.isEmpty || !folded.contains($0.lowercased()) }) ?? true else { return nil }
+        return source
+    }
+
+    let codePattern = #"\A(?:[a-zA-Z][a-zA-Z0-9]*(?:[_-][a-zA-Z0-9]+)*|[0-9]{1,10})\z"#
+    let rawCode = [error["code"], error["type"], object["code"]].compactMap { item in
+        (item as? String) ?? (item as? Int).map(String.init)
+    }
+    let code = rawCode.lazy.compactMap { safe($0, pattern: codePattern, maxLength: 56) }.first
+
+    // Accept API field paths and array indices. Names of user-defined schema
+    // properties can contain private terms and are deliberately not recorded.
+    let roots = #"messages|input|instructions|tools|tool_choice|parallel_tool_calls|reasoning|reasoning_effort|model|stream|stream_options|max_tokens|max_output_tokens|max_completion_tokens|temperature|top_p|text|response_format|metadata|modalities|audio|n|stop|service_tier|store|user|frequency_penalty|presence_penalty|logprobs|top_logprobs|seed|logit_bias"#
+    let members = #"role|content|type|text|image_url|image|url|detail|file|file_id|image_id|input_audio|audio_url|format|data|id|name|description|function|parameters|tool_calls|tool_call_id|arguments|call_id|output|schema|strict|required|properties|additionalProperties|effort|summary|include_usage|include_obfuscation"#
+    let index = #"(?:\[[0-9]{1,6}\]|\.[0-9]{1,6})"#
+    let paramPattern = "\\A(?:\(roots))(?:\(index)|\\.(?:\(members)))*\\z"
+    let param = safe(error["param"] as? String ?? error["field"] as? String,
+                     pattern: paramPattern, maxLength: 128)
+
+    let idPattern = #"\A(?:[0-9a-fA-F]{16,64}|[0-9]{10,24}[a-zA-Z0-9_-]{2,60}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(?:req|request|rid)[_-][a-zA-Z0-9][a-zA-Z0-9_-]{3,109})\z"#
+    let headerNames = ["X-Oneapi-Request-Id", "X-JuAPI-Request-ID", "X-Request-ID", "Request-ID", "X-New-API-Request-ID"]
+    var ids = headerNames.compactMap { headers.value(forHTTPHeaderField: $0) }
+    for envelope in [error, response, object] {
+        ids += ["request_id", "requestId", "requestID"].compactMap { envelope[$0] as? String }
+    }
+    // Some One API deployments put the request ID at the end of the error message.
+    // Keep only the explicitly delimited identifier, never the surrounding message.
+    if let message = error["message"] as? String,
+       let marker = message.range(of: #"(?i)\(request[ _-]id:[ \t]*"#, options: [.regularExpression, .backwards]),
+       message.last == ")" {
+        ids.append(String(message[marker.upperBound..<message.index(before: message.endIndex)]))
+    }
+    let requestID = ids.lazy.compactMap { safe($0, pattern: idPattern, maxLength: 120) }.first
+    guard code != nil || param != nil || requestID != nil else { return nil }
+    return JuAPIErrorDiagnostic(code: code, param: param, requestID: requestID)
+}
+
 struct UpstreamFailure {
     var code: Int
     var reason: String
@@ -65,46 +155,87 @@ struct UpstreamFailure {
     var upstreamHTTPStatus: Int?
     var transportErrorCode: Int?
     var officialCorrection: OfficialRequestCorrection?
-    static func response(code: Int, data: Data, retryAfter: String? = nil, now: Date = Date()) -> Self {
+    var upstreamRetryAfter: Date?
+    var reportsUsage = false
+    var requestProblem: UpstreamRequestProblem?
+    var juapiCorrection: JuAPIRequestCorrection?
+    var juapiDiagnostic: JuAPIErrorDiagnostic?
+    static func response(code: Int, data: Data, retryAfter: String? = nil, now: Date = Date(),
+                         juapiResponse: HTTPURLResponse? = nil, juapiCredential: String? = nil) -> Self {
         let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         let response = object["response"] as? [String: Any] ?? object
         let error = response["error"] as? [String: Any] ?? response
+        let diagnostic = juapiResponse.flatMap { headers in
+            (400...599).contains(headers.statusCode) ? juapiErrorDiagnostic(object: object, response: response,
+                error: error, headers: headers, credential: juapiCredential) : nil
+        }
         let kinds = [error["type"], error["code"], (response["incomplete_details"] as? [String: Any])?["reason"]].compactMap { $0 as? String }
         let message = (error["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let eventStatus = object["status"] as? Int
         if (code == 400 || (code == 200 && (eventStatus == nil || eventStatus == 400))),
            kinds.contains("invalid_request_error"),
            message == "audio input is not available." {
-            return Self(code: 400, reason: "该模型的服务端暂不接受音频输入，原始记录已保留", audioInputUnavailable: true)
+            return Self(code: 400, reason: "该模型的服务端暂不接受音频输入，原始记录已保留",
+                        audioInputUnavailable: true, juapiDiagnostic: diagnostic)
         }
-        let param = error["param"] as? String
+        let param = (error["param"] as? String)?.lowercased()
         let rejection = (code == 400 || (code == 200 && (eventStatus == nil || eventStatus == 400))) &&
             kinds.contains { ["invalid_request_error", "invalid_value", "unsupported_value", "unsupported_parameter", "unknown_parameter"].contains($0) }
-        if rejection, let param, let correction = OfficialRequestCorrection(rawValue: param) {
-            return Self(code: 400, reason: correction == .reasoning ? "官方拒绝所选推理档位" : "官方拒绝所选速度档位",
-                        upstreamHTTPStatus: code, officialCorrection: correction)
-        }
+        let officialCorrection = rejection ? param.flatMap(OfficialRequestCorrection.init(rawValue:)) : nil
         let limited = code == 429 || code == 402 || kinds.contains { ["usage_limit_reached", "usage_limit_exceeded", "rate_limit_exceeded", "quota_exceeded", "insufficient_quota", "insufficient_balance"].contains($0) }
         var reset = (error["resets_at"] as? Double).map { Date(timeIntervalSince1970: $0) }
         if reset == nil, let seconds = error["resets_in_seconds"] as? Double { reset = now.addingTimeInterval(max(0, seconds)) }
-        if reset == nil, let retryAfter {
-            if let seconds = Double(retryAfter) { reset = now.addingTimeInterval(max(0, seconds)) }
+        var advertisedRetry: Date?
+        if let retryAfter {
+            if let seconds = Double(retryAfter.trimmingCharacters(in: .whitespaces)), seconds.isFinite {
+                advertisedRetry = now.addingTimeInterval(max(0, seconds))
+            }
             else {
                 let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX")
-                formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"; reset = formatter.date(from: retryAfter)
+                formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"; advertisedRetry = formatter.date(from: retryAfter)
             }
         }
         // Persist a classification, never an upstream body containing user data.
-        let handledCode = code == 200 && eventStatus == 400 ? 400 : code
+        let handledCode = code == 200 && (eventStatus == 400 || officialCorrection != nil) ? 400 : code
+        var problem: UpstreamRequestProblem?
+        if handledCode == 400 || handledCode == 413 {
+            if kinds.contains(where: ["context_length_exceeded", "context_window_exceeded", "max_context_length_exceeded", "prompt_too_long"].contains) {
+                problem = .context
+            } else if handledCode == 413 ||
+                        kinds.contains(where: ["request_too_large", "payload_too_large", "request_entity_too_large"].contains) {
+                problem = .payload
+            } else if kinds.contains(where: ["content_filter", "content_policy_violation", "safety_violation"].contains) {
+                problem = .contentPolicy
+            } else if kinds.contains("model_not_found") || param == "model" {
+                problem = .model
+            } else if let param, param == "tools" || param.hasPrefix("tools[") || param == "tool_choice" {
+                problem = .tools
+            } else if let param, ["input", "messages"].contains(param) || param.hasPrefix("messages[") {
+                problem = .input
+            }
+        }
+        let rejectsField = kinds.contains(where: ["invalid_value", "unsupported_value", "unsupported_parameter", "unknown_parameter"].contains) ||
+            (kinds.contains("invalid_request_error") && message.map {
+                $0.contains("not supported") || $0.contains("unsupported") ||
+                $0.contains("unknown parameter") || $0.contains("unrecognized")
+            } == true)
+        let juapiCorrection = code == 400 && problem == nil && rejectsField ? param.flatMap(JuAPIRequestCorrection.init(rawValue:)) : nil
         let reason: String
         if limited { reason = "账号达到额度或速率限制" }
-        else if handledCode == 400 {
+        else if let officialCorrection {
+            reason = officialCorrection == .reasoning ? "官方拒绝所选推理档位" : "官方拒绝所选速度档位"
+        } else if handledCode == 400 {
             if kinds.contains("context_length_exceeded") { reason = "官方拒绝请求：上下文超过模型上限（HTTP 400）" }
             else if kinds.contains("invalid_encrypted_content") { reason = "官方拒绝请求：无法读取当前对话的加密上下文（HTTP 400）" }
             else if kinds.contains("model_not_found") { reason = "官方拒绝请求：账号当前无法使用该模型（HTTP 400）" }
             else { reason = "官方服务拒绝了本轮请求（HTTP 400）" }
         } else { reason = "HTTP \(code)" }
-        return Self(code: handledCode, reason: reason, limited: limited, retryAt: limited ? (reset ?? now.addingTimeInterval(60)) : nil, unavailable: code >= 500 || code == 408, needsNetworkCheck: [502, 503, 504, 408].contains(code), upstreamHTTPStatus: code)
+        return Self(code: handledCode, reason: reason, limited: limited,
+                    retryAt: limited ? (reset ?? advertisedRetry ?? now.addingTimeInterval(60)) : nil,
+                    unavailable: code >= 500 || code == 408, needsNetworkCheck: [502, 503, 504, 408].contains(code),
+                    upstreamHTTPStatus: code, officialCorrection: officialCorrection, upstreamRetryAfter: advertisedRetry,
+                    reportsUsage: response["usage"] is [String: Any] || object["usage"] is [String: Any],
+                    requestProblem: problem, juapiCorrection: juapiCorrection, juapiDiagnostic: diagnostic)
     }
 }
 
@@ -225,7 +356,7 @@ actor SavedOfficialAccountReader {
         components.queryItems = [URLQueryItem(name: "client_version", value: String(version))]
         let object = try ServiceHTTP.checked(await ServiceHTTP.request(components.url!, token: credentials.access,
             headers: ["ChatGPT-Account-Id": credentials.account, "User-Agent": "codex-cli/" + String(version)],
-            maximumBytes: 8 * 1024 * 1024))
+            maximumBytes: 8 * 1024 * 1024, useSystemProxy: true))
         guard let metadata = object["models"] as? [[String: Any]], !metadata.isEmpty,
               metadata.allSatisfy({ ($0["slug"] as? String)?.isEmpty == false }) else {
             throw AppFailure(message: "官方模型目录暂不可读，上次目录已保留。")

@@ -2,6 +2,46 @@
 import SwiftUI
 import AppKit
 
+// Only one worker owns this value per sample. Reuse unchanged ledgers without decoding them again.
+private struct RouteUsageCache {
+    private var ledgers: [URL: (RouteFileStamp, UsageLedger)] = [:]
+    private var modelFiles: [URL: RouteFileStamp] = [:]
+    private var names: [[String: String]] = []
+    private var sampled = Set<URL>()
+
+    mutating func ledger(_ folder: URL) -> UsageLedger? {
+        let file = folder.appendingPathComponent("usage.json")
+        guard let stamp = RouteFileStamp(file) else { return nil }
+        sampled.insert(file)
+        if let old = ledgers[file], old.0 == stamp { return old.1 }
+        guard let data = try? Data(contentsOf: file),
+              let value = try? JSONDecoder().decode(UsageLedger.self, from: data) else { return nil }
+        ledgers[file] = (stamp, value)
+        return value
+    }
+
+    mutating func catalog(_ home: URL) -> [[String: String]] {
+        var current: [URL: RouteFileStamp] = [:]
+        for name in TeamLiveModelCatalog.cacheNames {
+            let file = home.appendingPathComponent(name)
+            current[file] = RouteFileStamp(file)
+        }
+        if current != modelFiles {
+            names = officialCatalog(home).compactMap { row in
+                guard let slug = row["slug"] as? String, let name = row["display_name"] as? String else { return nil }
+                return ["slug": slug, "display_name": name]
+            }
+            modelFiles = current
+        }
+        return names
+    }
+
+    mutating func finishSample() {
+        ledgers = ledgers.filter { sampled.contains($0.key) }
+        sampled.removeAll(keepingCapacity: true)
+    }
+}
+
 @MainActor final class RouteMonitor: ObservableObject {
     @Published var accounts: [SavedAccount] = []
     @Published var quotas: [String: OfficialQuotaSnapshot] = [:]
@@ -14,12 +54,18 @@ import AppKit
     @Published var officialModelTotals: [TeamModelTotal] = []
     @Published var juapiModelTotals: [TeamModelTotal] = []
     @Published var receipts: [RouteEvent] = []
+    @Published private(set) var bridgeSnapshot: RouteSnapshot?
+    @Published private(set) var bridgeConnected = false
     @Published private(set) var modelCatalogState = TeamModelCatalogState.read(AppPaths().root)
     @Published private(set) var modelCatalogRefreshing = false
     @Published var showsModelOrder = false
     private let modelCatalogSync = TeamModelCatalogSync()
     private var lastModelCatalogCheck = Date.distantPast
-    private var publishAfterRefresh = false
+    private enum CatalogRequest: Equatable {
+        case automatic, local, all, channel(TeamAPIProvider)
+    }
+    private var catalogQueue: [CatalogRequest] = []
+    private var catalogTaskActive = false
     @Published var juapiSettings = TeamJuAPISettings.read(AppPaths().root)
     @Published var juapiBalance: BalanceSnapshot?
     @Published var juapiError: String?
@@ -65,7 +111,14 @@ import AppKit
             ? UserDefaults.standard.string(forKey: "NSWindow Frame CodexTeamQuota") : nil,
         write: privateWrite)
     // SIGNAL 的 Offline 仍允许查本地账本。各在线刷新入口共用此开关。
-    var networkPermitted = true
+    var networkPermitted = true {
+        didSet {
+            if networkPermitted != oldValue {
+                lastModelCatalogCheck = .distantPast
+                if !networkPermitted { catalogQueue.removeAll { $0 != .local } }
+            }
+        }
+    }
     var quotaMenuActive = false
     var menuMinuteActive = false {
         didSet { if menuMinuteActive && !oldValue { lastRead = .distantPast } }
@@ -89,6 +142,9 @@ import AppKit
     private var lastAPIQuota = Date.distantPast
     private var readingProfile = false
     private var readingUsage = false
+    private var readingRoutes = false
+    private var readingTitles = false
+    private var usageCache = RouteUsageCache()
     private var minuteRecords: [String: [UsageRecord]] = [:]
     private var performancePopover = false
     private var rates = TeamOutputRates()
@@ -121,38 +177,71 @@ import AppKit
     }
 
     func reload() {
-        guard let launcher else { return }
-        let order = OfficialRoutingSettings.read(root)
-        let next = order.ordered(launcher.accounts)
-        if next.map(\.id) != accounts.map(\.id) { lastRead = .distantPast }
-        accounts = next
-        let shared = launcher.sessions.sharedHome
-        refreshModelCatalog()
-        let current = (try? Data(contentsOf: launcher.sessions.auth)).flatMap { try? accountInfo($0).identity }
-        loginAccountID = accounts.first { $0.identity == current }?.id
-        let port = managedRoutePort(root)
-        let reading = port.flatMap { readTeamRouteSnapshot(root, port: $0) }
+        guard let launcher, !readingRoutes else { return }
+        readingRoutes = true
+        let root = root, auth = launcher.sessions.auth
+        Task {
+            defer { readingRoutes = false }
+            let (order, current, port, reading) = await Task.detached(priority: .utility) {
+                let order = OfficialRoutingSettings.read(root)
+                let identity = (try? Data(contentsOf: auth)).flatMap { try? accountInfo($0).identity }
+                let port = managedRoutePort(root)
+                return (order, identity, port, port.flatMap { readTeamRouteSnapshot(root, port: $0) })
+            }.value
+            guard self.launcher === launcher, launcher.sessions.auth == auth else { return }
+            let next = order.ordered(launcher.accounts)
+            if !next.elementsEqual(accounts, by: { $0.id == $1.id && $0.name == $1.name && $0.identity == $1.identity }) {
+                lastRead = .distantPast
+                accounts = next
+            }
+            let login = accounts.first { $0.identity == current }?.id
+            if loginAccountID != login { loginAccountID = login }
+            refreshModelCatalog()
+            applyRoutes(port: port, reading: reading, shared: launcher.sessions.sharedHome)
+        }
+    }
+
+    private func applyRoutes(port: Int?, reading: RouteSnapshot?, shared: URL) {
         let now = Date()
+        if bridgeSnapshot?.port != port { bridgeSnapshot = nil }
+        if let reading, reading.updatedAt >= (bridgeSnapshot?.updatedAt ?? .distantPast),
+           reading != bridgeSnapshot { bridgeSnapshot = reading }
+        let connected = bridgeSnapshot.map { now.timeIntervalSince($0.updatedAt) < 20 } ?? false
+        if connected != bridgeConnected { bridgeConnected = connected }
         let live = routeFeed.update(port: port, reading: reading, now: now)
-        lanes = live.sorted {
+        let nextLanes = live.sorted {
             $0.running != $1.running ? $0.running : ($0.event.at, $0.id) > ($1.event.at, $1.id)
         }
-        receipts = routeFeed.receipts
-        outputRates = rates.measure(routeFeed.streamingEvents(now: now), now: now)
+        if !nextLanes.elementsEqual(lanes, by: { $0.id == $1.id && $0.running == $1.running && $0.event == $1.event }) {
+            lanes = nextLanes
+        }
+        let nextReceipts = routeFeed.receipts.filter { connected || !["connecting", "streaming"].contains($0.phase) }
+        if nextReceipts != receipts { receipts = nextReceipts }
+        let nextRates = rates.measure(routeFeed.streamingEvents(now: now), now: now)
+        if nextRates != outputRates { outputRates = nextRates }
         updateMinuteUsage(now)
         updateDockReadings(now)
         updatePerformance()
-        runningAccounts = Set(lanes.filter(\.running).compactMap { $0.event.accountID })
+        let active = Set(lanes.filter(\.running).compactMap { $0.event.accountID })
+        if active != runningAccounts { runningAccounts = active }
         let routeIDs = Set(receipts.flatMap { [$0.taskID, $0.parentID].compactMap { $0 } })
-        if routeIDs != numberedIDs || (!routeIDs.isEmpty && Date().timeIntervalSince(lastNumberRead) > 5) {
+        if routeIDs != numberedIDs {
             numberedIDs = routeIDs
-            lastNumberRead = Date()
+            lastNumberRead = .distantPast
             conversationNumbers = conversationNumbers.filter { routeIDs.contains($0.key) }
-            if !routeIDs.isEmpty {
-                Task {
-                    let result = await Task.detached(priority: .utility) { localConversationSummaries(shared, ids: routeIDs) }.value
-                    if numberedIDs == routeIDs { conversationNumbers = result.compactMapValues { $0.number.isEmpty ? nil : $0.number }; conversationTitles = result.mapValues { conversationDisplayTitle($0.title) } }
-                }
+            conversationTitles = conversationTitles.filter { routeIDs.contains($0.key) }
+        }
+        if !readingTitles, !routeIDs.isEmpty, now.timeIntervalSince(lastNumberRead) > 5 {
+            readingTitles = true
+            lastNumberRead = now
+            Task {
+                defer { readingTitles = false }
+                let result = await Task.detached(priority: .utility) { localConversationSummaries(shared, ids: routeIDs) }.value
+                guard numberedIDs == routeIDs, launcher?.sessions.sharedHome == shared else { return }
+                let numbers = result.compactMapValues { $0.number.isEmpty ? nil : $0.number }
+                let titles = result.mapValues { conversationDisplayTitle($0.title) }
+                if conversationNumbers != numbers { conversationNumbers = numbers }
+                if conversationTitles != titles { conversationTitles = titles }
             }
         }
         if !readingUsage, Date().timeIntervalSince(lastRead) > 8 {
@@ -162,8 +251,12 @@ import AppKit
                 let path = root.appendingPathComponent("quota-\(account.identity).json")
                 if let data = try? Data(contentsOf: path), let value = try? JSONDecoder().decode(OfficialQuotaSnapshot.self, from: data),
                    value.identity == account.identity {
-                    if let prior = quotas[account.id], value.at > prior.at { quotaErrors[account.id] = nil }
-                    quotas[account.id] = value
+                    if let prior = quotas[account.id] {
+                        if value.at > prior.at {
+                            quotaErrors[account.id] = nil
+                            quotas[account.id] = value
+                        }
+                    } else { quotas[account.id] = value }
                 }
                 if profileUsage[account.id] == nil,
                    let data = try? Data(contentsOf: OfficialProfileUsage.file(root, identity: account.identity)) {
@@ -177,29 +270,28 @@ import AppKit
             let readProject = dockVisible && dockFields.contains(TeamDockField.projectRate.rawValue)
             let readReset = dockVisible && dockFields.contains(TeamDockField.sinceReset.rawValue)
             let resetForHistory = readReset ? dockResetDate : nil
-            let history = dockHistoryReader
+            let history = dockHistoryReader, previousCache = usageCache
             Task {
-                let (accounts, models, officialModels, apiModels, apiLedgers, recent, dock) = await Task.detached(priority: .utility) {
+                defer { readingUsage = false }
+                let (selected, models, officialModels, apiModels, apiLedgers, recent, dock, cache) = await Task.detached(priority: .utility) {
+                    var cache = previousCache
                     let usage = root.appendingPathComponent("official-usage")
                     let folders = (try? FileManager.default.contentsOfDirectory(at: usage.appendingPathComponent("accounts"),
                         includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
                     var ledgers: [String: UsageLedger] = [:]
                     for folder in folders {
-                        if let data = try? Data(contentsOf: folder.appendingPathComponent("usage.json")),
-                           let value = try? JSONDecoder().decode(UsageLedger.self, from: data) { ledgers[folder.lastPathComponent] = value }
+                        if let value = cache.ledger(folder) { ledgers[folder.lastPathComponent] = value }
                     }
                     // The shared ledger mirrors account requests. It is only a fallback
                     // for installations that do not have any account ledgers yet.
-                    let combined = (try? Data(contentsOf: usage.appendingPathComponent("usage.json")))
-                        .flatMap { try? JSONDecoder().decode(UsageLedger.self, from: $0) }
+                    let combined = ledgers.isEmpty || readRecent ? cache.ledger(usage) : nil
                     let source = ledgers.isEmpty ? [combined].compactMap { $0 } : Array(ledgers.values)
                     let selected = ledgers.filter { entry in entries.contains { $0.id == entry.key } }
-                    let apiLedgers = Dictionary(uniqueKeysWithValues: TeamAPIProvider.providers(self.root).compactMap { provider -> (String, UsageLedger)? in
-                        let path = provider.paths(root).root.appendingPathComponent("usage.json")
-                        guard let data = try? Data(contentsOf: path), let ledger = try? JSONDecoder().decode(UsageLedger.self, from: data) else { return nil }
+                    let apiLedgers = Dictionary(uniqueKeysWithValues: TeamAPIProvider.providers(root).compactMap { provider -> (String, UsageLedger)? in
+                        guard let ledger = cache.ledger(provider.paths(root).root) else { return nil }
                         return (provider.id, ledger)
                     })
-                    let catalog = officialCatalog(shared)
+                    let catalog = cache.catalog(shared)
                     let apiModels = apiLedgers.mapValues { TeamModelTotal.merged([$0], catalog: catalog) }
                     let cutoff = Date().addingTimeInterval(-70)
                     var recent = selected.mapValues { $0.records(since: cutoff) }
@@ -214,19 +306,25 @@ import AppKit
                             .filter { apiLedgers[$0.lastPathComponent] == nil }
                         extras.append(root)
                         for folder in extras {
-                            if let data = try? Data(contentsOf: folder.appendingPathComponent("usage.json")),
-                               let ledger = try? JSONDecoder().decode(UsageLedger.self, from: data) { dockSources.append(ledger) }
+                            if let ledger = cache.ledger(folder) { dockSources.append(ledger) }
                         }
                         dock = await history.sample(ledgers: dockSources, home: shared, resetAt: resetForHistory, needsProject: readProject, now: Date())
                     }
+                    cache.finishSample()
                     return (selected, TeamModelTotal.merged(source + Array(apiLedgers.values), catalog: catalog),
-                            TeamModelTotal.merged(source, catalog: catalog), apiModels, apiLedgers, recent, dock)
+                            TeamModelTotal.merged(source, catalog: catalog), apiModels, apiLedgers, recent, dock, cache)
                 }.value
-                accountUsage = accounts
-                modelTotals = models
-                officialModelTotals = officialModels
-                apiModelTotals = apiModels
-                juapiModelTotals = apiModels[TeamJuAPISettings.providerID] ?? []
+                guard launcher?.sessions.sharedHome == shared, entries.map(\.id) == accounts.map(\.id) else {
+                    lastRead = .distantPast
+                    return
+                }
+                usageCache = cache
+                accountUsage = selected
+                if modelTotals != models { modelTotals = models }
+                if officialModelTotals != officialModels { officialModelTotals = officialModels }
+                if apiModelTotals != apiModels { apiModelTotals = apiModels }
+                let juapiModels = apiModels[TeamJuAPISettings.providerID] ?? []
+                if juapiModelTotals != juapiModels { juapiModelTotals = juapiModels }
                 apiUsage = apiLedgers
                 minuteRecords = recent
                 if let dock {
@@ -235,7 +333,6 @@ import AppKit
                     updateDockReadings(Date())
                 }
                 updateMinuteUsage(Date())
-                readingUsage = false
             }
         }
         if panel?.isVisible == true || quotaMenuActive {
@@ -310,29 +407,46 @@ import AppKit
     }
 
     func refreshModelCatalog(force: Bool = false, provider: TeamAPIProvider? = nil, localOnly: Bool = false) {
-        guard networkPermitted || localOnly else { return }
-        if modelCatalogRefreshing {
-            if localOnly { publishAfterRefresh = true }
-            return
+        guard launcher != nil, networkPermitted || localOnly else { return }
+        let request: CatalogRequest
+        if localOnly { request = .local }
+        else if let provider { request = .channel(provider) }
+        else if force { request = .all }
+        else {
+            let elapsed = Date().timeIntervalSince(lastModelCatalogCheck)
+            guard !catalogTaskActive, elapsed >= 60 || elapsed < -300 else { return }
+            lastModelCatalogCheck = Date()
+            request = .automatic
         }
-        guard let launcher,
-              localOnly || provider != nil || force || Date().timeIntervalSince(lastModelCatalogCheck) >= TeamModelCatalogSync.interval else { return }
-        let localOnly = localOnly || (provider == nil && force && (try? BridgePolicy.read(root).enabled(.catalogSync)) == false)
-        if provider == nil && !localOnly { lastModelCatalogCheck = Date() }
-        guard localOnly || (try? BridgePolicy.read(root).enabled(.catalogSync)) != false else { return }
-        modelCatalogRefreshing = true
-        let home = launcher.sessions.sharedHome
-        let account = launcher.sessions.active.accountID
+        if !catalogQueue.contains(request) { catalogQueue.append(request) }
+        guard !catalogTaskActive else { return }
+        catalogTaskActive = true
         Task {
-            let state = await modelCatalogSync.refresh(root: root, home: home, account: account, force: force,
-                                                       provider: provider, localOnly: localOnly)
-            if modelCatalogState != state { modelCatalogState = state }
-            juapiSettings = TeamJuAPISettings.read(root)
-            if provider == nil && !localOnly { lastModelCatalogCheck = state.at ?? Date() }
-            modelCatalogRefreshing = false
-            if publishAfterRefresh {
-                publishAfterRefresh = false
-                refreshModelCatalog(localOnly: true)
+            defer {
+                catalogTaskActive = false
+                if modelCatalogRefreshing { modelCatalogRefreshing = false }
+            }
+            while !catalogQueue.isEmpty {
+                let request = catalogQueue.removeFirst()
+                guard let launcher else { catalogQueue.removeAll(); break }
+                let home = launcher.sessions.sharedHome
+                let account = launcher.sessions.active.accountID
+                if request == .automatic {
+                    guard await modelCatalogSync.needsRefresh(root: root, home: home, account: account) else { continue }
+                }
+                guard request == .local || networkPermitted else { continue }
+                let local = request == .local || (request == .all && (try? BridgePolicy.read(root).enabled(.catalogSync)) == false)
+                let channel: TeamAPIProvider?
+                if case .channel(let selected) = request { channel = selected } else { channel = nil }
+                if !modelCatalogRefreshing { modelCatalogRefreshing = true }
+                let state = await modelCatalogSync.refresh(root: root, home: home, account: account,
+                    force: request == .all, provider: channel, localOnly: local)
+                guard launcher.sessions.sharedHome == home, launcher.sessions.active.accountID == account else {
+                    if !catalogQueue.contains(.local) { catalogQueue.append(.local) }
+                    continue
+                }
+                if modelCatalogState != state { modelCatalogState = state }
+                juapiSettings = TeamJuAPISettings.read(root)
             }
         }
     }

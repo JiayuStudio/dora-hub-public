@@ -1,4 +1,5 @@
 import Foundation
+import CFNetwork
 import Network
 
 // Headers and the first valid response event are held until the request is known to
@@ -17,6 +18,9 @@ final class ResponseForwarder: NSObject, URLSessionDataDelegate, @unchecked Send
     var code = 502, sse = false, pending = Data()
     var headerTypeKnown = false
     var retryAfter: String?
+    private let diagnosesJuAPIErrors: Bool
+    private let juapiCredential: String?
+    private var juapiResponse: HTTPURLResponse?
     let usage: ResponseUsage
     let operation: BridgeOperation
     let chat: ChatResponseStream?
@@ -40,7 +44,9 @@ final class ResponseForwarder: NSObject, URLSessionDataDelegate, @unchecked Send
          chatModel: String? = nil, mapping: [String: MappedTool] = [:], namespacedTool: MappedTool? = nil,
          wantsStream: Bool = true, anthropic: Bool = false, rotation: Bool = false, terminalInterruption: Bool = false,
          allowUnspecifiedChatFinish: Bool = false,
-         recordsUnsentFailure: Bool = true, audit: SignalAutomaticReview? = nil, inspectChat: (([String: Any], String?) -> Bool)? = nil, requireTool: Bool = false,
+         recordsUnsentFailure: Bool = true, directAPI: Bool = false, diagnosesJuAPIErrors: Bool = false,
+         audit: SignalAutomaticReview? = nil,
+         inspectChat: (([String: Any], String?) -> Bool)? = nil, requireTool: Bool = false,
          onInvalidToolArguments: ((ChatToolArgumentError, TokenUsage?) -> Void)? = nil,
          resultTransform: (([String: Any]) throws -> [String: Any])? = nil,
          onFailure: @escaping (UpstreamFailure) -> Void, onStarted: @escaping () -> Void,
@@ -53,13 +59,16 @@ final class ResponseForwarder: NSObject, URLSessionDataDelegate, @unchecked Send
         self.onStarted = onStarted; self.onFinished = onFinished
         self.inspectChat = inspectChat; self.requireTool = requireTool; self.resultTransform = resultTransform
         self.onInvalidToolArguments = onInvalidToolArguments
-        self.preserveChatInterruption = allowUnspecifiedChatFinish && chatModel != nil
+        self.preserveChatInterruption = (allowUnspecifiedChatFinish || terminalInterruption) && chatModel != nil
         self.terminalInterruption = terminalInterruption
         self.recordsUnsentFailure = recordsUnsentFailure
+        self.diagnosesJuAPIErrors = diagnosesJuAPIErrors
+        self.juapiCredential = diagnosesJuAPIErrors ? request.value(forHTTPHeaderField: "Authorization")
+            .map { String($0.dropFirst("Bearer ".count)) } : nil
         self.audit = operation.compaction || audit?.canAudit != true ? nil : audit
         super.init()
         let queue = OperationQueue(); queue.maxConcurrentOperationCount = 1
-        let config = URLSessionConfiguration.ephemeral
+        let config = directAPI ? externalAPISessionConfiguration() : URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = request.timeoutInterval
         config.timeoutIntervalForResource = .greatestFiniteMagnitude
         session = URLSession(configuration: config, delegate: self, delegateQueue: queue)
@@ -74,13 +83,17 @@ final class ResponseForwarder: NSObject, URLSessionDataDelegate, @unchecked Send
                 self.session.delegateQueue.addOperation {
                     guard !self.started, !self.declined else { return }
                     if self.code == 429 || self.code == 402 {
-                        self.reject("已限额", failure: .response(code: self.code, data: self.pending, retryAfter: self.retryAfter))
+                        self.reject("已限额", failure: self.classifyHTTPFailure())
                     } else {
                         self.reject("模型连续两分钟没有响应", failure: UpstreamFailure(code: 504, reason: "模型连续两分钟没有响应", unavailable: true, needsNetworkCheck: Date().timeIntervalSince(self.lastUpstreamActivity) > 15 || self.code >= 500))
                     }
                 }
             }
         }
+    }
+    private func classifyHTTPFailure() -> UpstreamFailure {
+        .response(code: code, data: pending, retryAfter: retryAfter,
+                  juapiResponse: juapiResponse, juapiCredential: juapiCredential)
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
     func reject(_ reason: String, failure: UpstreamFailure? = nil) {
@@ -122,6 +135,7 @@ final class ResponseForwarder: NSObject, URLSessionDataDelegate, @unchecked Send
     }
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         let http = response as? HTTPURLResponse; receivedHTTP = http != nil; code = http?.statusCode ?? 502
+        if diagnosesJuAPIErrors { juapiResponse = http }
         if receivedHTTP { lastUpstreamActivity = Date() }
         retryAfter = http?.value(forHTTPHeaderField: "Retry-After")
         headerTypeKnown = http?.value(forHTTPHeaderField: "Content-Type") != nil
@@ -199,7 +213,7 @@ final class ResponseForwarder: NSObject, URLSessionDataDelegate, @unchecked Send
         }
         if code != 200 {
             pending.append(data.prefix(max(0, 65536 - pending.count)))
-            if pending.count >= 65536 { reject("HTTP \(code)", failure: .response(code: code, data: pending, retryAfter: retryAfter)) }
+            if pending.count >= 65536 { reject("HTTP \(code)", failure: classifyHTTPFailure()) }
             return
         }
         if let chat, sse {
@@ -289,13 +303,19 @@ final class ResponseForwarder: NSObject, URLSessionDataDelegate, @unchecked Send
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard !declined else { return }
         if handled { session.finishTasksAndInvalidate(); return }
-        if error != nil && !receivedHTTP {
+        if let error, !receivedHTTP {
             let urlError = error as? URLError
-            let recoverable: Set<URLError.Code> = [.cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .notConnectedToInternet, .networkConnectionLost]
-            let beforeSend = failedBeforeSending && urlError.map { recoverable.contains($0.code) } == true
-            reject("连接失败或超时", failure: UpstreamFailure(code: 502, reason: "连接失败或超时", unavailable: true, needsNetworkCheck: urlError?.code != .cancelled, safeToReconnect: beforeSend, transportErrorCode: urlError?.errorCode)); return
+            let recoverable: Set<URLError.Code> = [.cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .notConnectedToInternet, .networkConnectionLost, .timedOut]
+            let networkError = error as NSError
+            let proxyRejected = networkError.domain == kCFErrorDomainCFNetwork as String &&
+                networkError.code == CFNetworkErrors.cfErrorHTTPSProxyConnectionFailure.rawValue
+            let beforeSend = failedBeforeSending && (proxyRejected || urlError.map { recoverable.contains($0.code) } == true)
+            let detail = proxyRejected ? "HTTPS 代理隧道未建立" : "连接失败或超时"
+            reject(detail, failure: UpstreamFailure(code: 502, reason: detail, unavailable: true,
+                needsNetworkCheck: urlError?.code != .cancelled, safeToReconnect: beforeSend,
+                transportErrorCode: networkError.code)); return
         }
-        if code != 200 { reject("HTTP \(code)", failure: .response(code: code, data: pending, retryAfter: retryAfter)); return }
+        if code != 200 { reject("HTTP \(code)", failure: classifyHTTPFailure()); return }
         if let resultTransform {
             guard error == nil else { reject("接续摘要传输中断"); return }
             do {

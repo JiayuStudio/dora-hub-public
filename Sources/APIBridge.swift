@@ -56,7 +56,7 @@ final class RejectRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendabl
 private struct OfficialContextError: Error { let message: String }
 
 final class Bridge {
-    private static let teamVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.1"
+    private static let teamVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? PublicEdition.version
     let paths: AppPaths, token: String
     let listener: NWListener
     let sideOnly: Bool

@@ -6,7 +6,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIRS = ["Sources", "ThirdParty", "Scripts", "Tests", "Resources", "Review", "MCP", "Docs"]
-ROOT_FILES = ["README.md", "THIRD_PARTY.md", ".gitignore"]
+ROOT_FILES = ["README.md", "CHANGELOG.md", "THIRD_PARTY.md", ".gitignore"]
 EXCLUDED = {"__pycache__", ".git", ".build", "build", "dist", "obj"}
 
 def source_files():
@@ -31,7 +31,11 @@ def main():
         for file in source_files():
             info=ZipInfo("Dora Hub Public/"+file.relative_to(ROOT).as_posix(),date_time=(2026,1,1,0,0,0))
             info.create_system=3;info.external_attr=((stat.S_IFREG | (0o755 if file.suffix in (".sh", ".command") else 0o644))<<16)
-            z.writestr(info,file.read_bytes(),compress_type=ZIP_DEFLATED)
+            content = file.read_bytes()
+            if file == ROOT/"README.md":
+                # The lean source archive omits the movie and other website assets.
+                content = content.replace(b'Website/media/', b'https://dorahub.jiayustudio.dpdns.org/media/')
+            z.writestr(info, content, compress_type=ZIP_DEFLATED)
     with ZipFile(out) as z:
         assert z.testzip() is None
         print(f"{len(z.namelist())} source files in {out.name}")

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>从一条消息理解哆啦中枢</title><link rel="icon" href="media/dora-logo.png"><link rel="stylesheet" href="guide.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>从一条消息理解哆啦中枢</title><link rel="icon" href="media/dora-logo.png"><link rel="stylesheet" href="guide.css?v=4.0.0"></head>
 <body><header><a href="index.html"><img src="media/dora-logo.png" width="34" height="34" alt="">Dora Hub Public</a><a href="index.html">返回首页</a></header>
 <div class="layout"><nav aria-label="章节目录"><ul>
 <li><a href="#哆啦中枢公开版从发出第一条消息开始"
@@ -14,6 +14,7 @@ id="toc-official-accounts">像选模型一样切换官方 Codex 账号</a></li>
 Agent</a></li>
 <li><a href="#multi-codex" id="toc-multi-codex">打开多开 Codex</a></li>
 </ul></li>
+<li><a href="#receipts" id="toc-receipts">看懂 4.0 的请求记录</a></li>
 <li><a href="#三分钟理解整条链路"
 id="toc-三分钟理解整条链路">一条消息经过哪里</a></li>
 <li><a href="#各个模块怎么用里面怎么搭"
@@ -134,12 +135,41 @@ Codex 账号线路供官方 Codex 窗口内选择。Agent
 <h3 id="multi-codex">打开多开 Codex</h3>
 <ol type="1">
 <li>先在「API 本地网关 → 发布模型」勾选所需的渠道模型。</li>
-<li>在公开版 1.0.1，入口在侧栏的「Codex Side」，打开后点「用 Bridge 打开
-Codex Side」。首次遇到工作区信任提示时，核对其指向公开版的
+<li>入口在侧栏的「Codex Side」，打开后点「用 Bridge 打开 Codex
+Side」。首次遇到工作区信任提示时，核对其指向公开版的
 <code>Workspace - Side</code>。</li>
 <li>在新窗口的模型菜单选中刚发布的对话模型并发一条消息。多开 Codex
 可与已登录的官方主窗口同时运行，并各自保存会话和工作区配置。</li>
 </ol>
+<h2 id="receipts">看懂 4.0 的请求记录</h2>
+<p>按 <strong>⌘K</strong> 搜索功能。<strong>⌘1 到 ⌘4</strong>
+分别打开概览、请求记录、额度管理和用量情况。小窗口点左上角切换侧栏。</p>
+<ol type="1">
+<li>在「概览」选择最近 20、50 或 100 条请求，比较主 Bridge
+里官方账号与第三方 API 的完成率和首响中位数。多开 Codex 的独立
+Bridge、本地网关和离线模型有各自的运行状态。</li>
+<li>点一条异常定位到回执，或在「请求记录」按 <strong>⌘F</strong>
+查找渠道、模型和 HTTP
+状态码。展开后可查看首响、耗时、用量及可用的脱敏字段。</li>
+<li>分享问题时，先核对复制的诊断摘要。摘要会排除会话正文、账号和凭据。定位上游问题时，可把供应商给出的请求
+ID 提供给该服务的支持团队。</li>
+</ol>
+<p><strong>为什么 200 还可能中断？</strong>
+想象店家接受了订单，货物分批到达。HTTP 200
+表示请求已被接受，首响是从发起到开始回传的时间。第一段可能只有角色信息，收到结束信号以后才能确认货物已收齐。已经输出部分内容或涉及工具操作时，遇到中断先检查执行结果，避免重复执行。</p>
+<p><strong>怎样读圆环？</strong>
+圆环表示状态在样本中的占比，短折线按请求先后分组。假如 5 条记录中有 3
+条完成、1 条失败、1 条仍在运行，完成率就是 3 ÷ 4 =
+75%。计算时只取完成、中断和失败，每个状态单独计数。将有完整时间的首响排序，取中间的数，就得到首响中位数。</p>
+<p><strong>程序怎样画出这页？</strong> <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/RouteState.swift">RouteState.swift</a>
+把同一请求的状态更新到同一条回执。<a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/RoutePanel.swift">RoutePanel.swift</a>
+在后台读取，文件没有变化时复用已解析的数据。20
+秒没有收到新心跳，过期的运行提示会收起。<a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/DoraOverview.swift">DoraOverview.swift</a> 分组统计，<a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/DoraActivity.swift">DoraActivity.swift</a>
+根据请求编号展开对应记录。查看记录不发起新的模型请求。</p>
 <h2 id="三分钟理解整条链路">一条消息经过哪里</h2>
 <pre class="text"><code>你的问题 + 当前工作区规则 + 本轮可用工具
                    │
@@ -169,19 +199,19 @@ ChatGPT 的自定义指令由该产品账户管理。给多开 Codex
 <h2 id="各个模块怎么用里面怎么搭">各个模块怎么用、里面怎么搭</h2>
 <h3 id="控制台首页和-code-plan">1. 控制台、首页和 Code Plan</h3>
 <p><strong>把它当成遥控面板。</strong>
-左边选功能，右边改设置。首页最多摆七行用量，布局可以拖动。打开 Code Plan
-相当于点保存好的平台官网书签。网页登录会话由浏览器保存，Bridge 的 Key
-在「API 渠道」配置。</p>
+左边选功能，右边改设置。额度管理最多摆七行用量，布局可以拖动。打开 Code
+Plan 相当于点保存好的平台官网书签。网页登录会话由浏览器保存，Bridge 的
+Key 在「API 渠道」配置。</p>
 <p><strong>从代码看。</strong> <code>TeamEntry.swift</code>
 是启动入口。<code>SignalConsole.swift</code>
 装配导航和窗口，<code>HomeLayout.swift</code>
 负责额度布局，<code>CodePlanPortal.swift</code>
 保存渠道地址与官网入口的对应关系。练习时可以先做一个只有两页的 SwiftUI
 侧栏，再加一个打开固定网址的按钮。先让切页和链接可用，再接账户读数。<a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamEntry.swift">启动</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/SignalConsole.swift">控制台</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/HomeLayout.swift">首页布局</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/CodePlanPortal.swift">登录链接目录</a></p>
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/TeamEntry.swift">启动</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/SignalConsole.swift">控制台</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/HomeLayout.swift">首页布局</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/CodePlanPortal.swift">登录链接目录</a></p>
 <h4 id="skins">切换外观</h4>
 <p>主控制台点右上角调色板。原启动器在侧边栏打开，再用顶栏「皮肤」菜单。两处共享保存在本机的外观偏好。默认是
 Dora 轨道玻璃。</p>
@@ -239,7 +269,7 @@ Dora 轨道玻璃。</p>
 <p><strong>从代码看。</strong> <code>TeamSkinPicker</code>
 只保存一个皮肤 ID。各个界面通过 SwiftUI 环境读取同一个
 ID，换用对应的颜色、背景和按钮材质。可以把它想成一套家具换外套，按钮仍在原来的位置。<a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamStyle.swift">外观定义</a></p>
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/TeamStyle.swift">外观定义</a></p>
 <h3 id="codex-side工作区和独立资料">2. 多开 Codex、工作区和独立资料</h3>
 <p><strong>像在一张新书桌上打开同一套工具。</strong>
 官方桌面程序可以同时有多个窗口，多开 Codex 有自己的桌面资料目录、Codex
@@ -255,8 +285,8 @@ href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-sour
 创建目录、准备连接配置和本机令牌，并复用已经打开的多开 Codex
 窗口。练习时先用两个临时目录启动两个本地进程，分别写自己的
 <code>history.json</code>。第二个进程只应看到自己的记录。<a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/PublicEdition.swift">公开版资料根</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/CodexSide.swift">多开 Codex 启动器</a></p>
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/PublicEdition.swift">公开版资料根</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/CodexSide.swift">多开 Codex 启动器</a></p>
 <h3 id="bridgeapi-本地网关和模型目录">3. Bridge、API
 本地网关和模型目录</h3>
 <p><strong>Bridge 是翻译台。</strong>
@@ -276,10 +306,10 @@ Codex
 改变发布目录。练习用一个只在本机监听的服务返回固定的
 <code>hello</code>，再逐步加令牌、两个模型 ID
 和两个先后到达的响应帧。最后尝试让第二帧没有换行，验证仍能完成。<a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/APIBridge.swift">桥</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamAPITransport.swift">渠道传输</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/ChatStream.swift">流解析</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamGatewaySettings.swift">模型发布规则</a></p>
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/APIBridge.swift">桥</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/TeamAPITransport.swift">渠道传输</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/ChatStream.swift">流解析</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/TeamGatewaySettings.swift">模型发布规则</a></p>
 <h3 id="本地模型权重与推理工具">4. 本地模型、权重与推理工具</h3>
 <p><strong>权重像一份用来回答的超大资料本，运行时负责读它。</strong>
 到「本地模型」看模型是否已下载、校验和是否正确、是否已加载。可选择本机的
@@ -290,9 +320,9 @@ Python，<code>dora_models.py</code>
 负责查看权重、下载进度和本机工具。<code>signal_local.py</code>
 是本地审核推理的一部分。初学练习可用一个几 KB
 文件模拟权重，显示文件缺失、已下载、校验失败，再用一个假运行时表示已加载。<a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/DoraLocalModelsView.swift">本地模型页</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Review/dora_models.py">模型管理</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Review/signal_local.py">本地推理</a></p>
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/DoraLocalModelsView.swift">本地模型页</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Review/dora_models.py">模型管理</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Review/signal_local.py">本地推理</a></p>
 <h3 id="审核路由任务和回执">5. 审核路由、任务和回执</h3>
 <p><strong>像把作业交给负责的审阅人。</strong>
 先说明目标、要检查的资源和成功条件，再选择运行方式、角色、模型与工具。预检通过后才按该任务约定执行。线上、混合、离线的差别在于本次任务可以用到什么模型和资源。回执用来追踪哪一步做了什么。</p>
@@ -302,10 +332,10 @@ href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-sour
 <code>store.py</code> 分别提供命令入口、执行流程和状态存储。练习用一个
 JSON
 文件描述任务和资源，先只实现“等待、执行、完成”三个状态，再加策略选择和可追踪的回执。<a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/SignalReviewStudio.swift">审核页面</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/ReviewRPC.swift">审核调用</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Review/signal_engine.py">执行流程</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Review/store.py">状态</a></p>
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/SignalReviewStudio.swift">审核页面</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/ReviewRPC.swift">审核调用</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Review/signal_engine.py">执行流程</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Review/store.py">状态</a></p>
 <h3 id="mcp-和-skills">6. MCP 和 Skills</h3>
 <p><strong>MCP 提供工具，Skill 提供做法。</strong> 例如 MCP
 返回一段音频测出来的时长，Skill
@@ -319,9 +349,9 @@ Codex 的条目会在对应窗口加载。</p>
 <code>config.toml</code>，或复制技能文件夹。MCP 支持 stdio 和可流式 HTTP
 两类连接。stdio 的小工具可从标准输入读请求、在标准输出回一条 JSON；Skill
 可以先用一句简单的整理要求体验。<a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/DoraMCPView.swift">扩展页面</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 MCP/broker.py">导入实现</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Tests/extensions.py">可复跑验收</a></p>
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/DoraMCPView.swift">扩展页面</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/MCP/broker.py">导入实现</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Tests/extensions.py">可复跑验收</a></p>
 <h3 id="openviking连接和记忆">7. OpenViking、连接和记忆</h3>
 <p><strong>像一册可以检索的参考笔记。</strong>
 新安装是空连接。需要时在「OpenViking」导入自己的本机连接配置。可选 HTTP
@@ -331,10 +361,10 @@ LaunchAgent。自动读写和第三方模型记忆召回默认关闭。启用之
 负责连接和管理，<code>signal_memory.py</code>、<code>signal_memory_auto.py</code>
 管理检索与自动记忆，<code>SignalMemoryBridge.swift</code>
 判断何时把检索结果加入请求。练习可用本机临时服务先返回一条模拟笔记，依次测试未连接、已连、允许检索、切换连接四个状态。<a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/DoraVikingView.swift">连接界面</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Review/signal_memory.py">记忆入口</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/SignalMemoryBridge.swift">请求上下文</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Tests/public_openviking.py">连接验收</a></p>
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/DoraVikingView.swift">连接界面</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Review/signal_memory.py">记忆入口</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/SignalMemoryBridge.swift">请求上下文</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Tests/public_openviking.py">连接验收</a></p>
 <h3 id="用量性能与调用仪表-和迷你-westworld">8. 用量、性能与调用仪表
 和迷你 Westworld</h3>
 <p><strong>仪表读取已经观测到的数据。</strong> 用量页看记录的 Tokens
@@ -345,10 +375,10 @@ href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-sour
 <p><strong>从代码看。</strong>
 浮窗读到新事件时，给每个喷流保存一份飞行路径和发射时间。绘图只用“现在时间减去发射时间”计算粒子位置。对话结束后只停止补发，已经在空中的粒子还有自己的落点、尾迹和消散时间。流式传输如果持续很久，该线路会按节奏发新的一束，已有粒子不回到起点。练习先在画布上给两个端点，给粒子发射时间、抵达时间和尾迹长度。分别模拟
 80 毫秒就结束的请求和 5 秒流式请求，观察两种情况下粒子是否都到站。<a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamEmbeddedWestworld.swift">事件转动画信号</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamActivityJet.swift">粒子与生命周期</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/TeamActivityFlow.swift">画布和补发</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Sources/DoraCallActivity.swift">调用统计</a></p>
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/TeamEmbeddedWestworld.swift">事件转动画信号</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/TeamActivityJet.swift">粒子与生命周期</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/TeamActivityFlow.swift">画布和补发</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Sources/DoraCallActivity.swift">调用统计</a></p>
 <h3 id="mac-applogo-和安装包">9. Mac App、Logo 和安装包</h3>
 <p><strong>把程序装进带说明的盒子。</strong> <code>.app</code>
 目录包含可执行文件、图片和写着版本的
@@ -362,14 +392,15 @@ PNG。DMG 是装着 <code>.app</code> 的磁盘映像，可以拖放安装。源
 生成安装包，<code>Scripts/distribute.py</code>
 生成源码包。练习时只换一张 Logo，观察构建后的
 <code>Contents/Resources/</code>。核验必须同时看图标文件、系统显示和应用内标识。<a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Resources/Info.plist">版本表</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Scripts/build.sh">构建</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Scripts/package-dmg.sh">安装包</a> · <a
-href="https://dorahub.jiayustudio.dpdns.org/downloads/Dora-Hub-Public-1.0.1-source.zip" title="从源码 ZIP 查阅 Scripts/distribute.py">源码归档</a></p>
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Resources/Info.plist">版本表</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Scripts/build.sh">构建</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Scripts/package-dmg.sh">安装包</a> · <a
+href="https://github.com/JiayuStudio/dora-hub-public/blob/v4.0.0/Scripts/distribute.py">源码归档</a></p>
 <h2 id="build">在自己的 Mac 上构建与验收</h2>
 <p>安装 Apple 独立命令行工具及 Python 3。构建在 macOS
 上运行。额外安装的官方 Codex 桌面程序用于多开 Codex
-实测，本地模型需要相应推理工具和权重。公开版安装包分别提供 Apple Silicon 与 Intel 版本，均需 macOS 14 或以上，使用本机签名，尚未经 Apple
+实测，本地模型需要相应推理工具和权重。公开版安装包分别提供 Apple Silicon
+与 Intel 版本，均需 macOS 14 或以上，使用本机签名，尚未经 Apple
 公证。若系统拦截来源不明的安装包，可以从可信的源码重新构建。</p>
 <p>解开源码包后，在终端进入含有 <code>Scripts/</code>
 的目录，依次运行。</p>
@@ -449,6 +480,4 @@ ID、流式分段和断流处理。</li>
 <li><strong>打包并从成品重来一次。</strong>
 从空目录解压源码、运行编译、打开生成的应用，再从 DMG 读回 App
 版本和图标。先做一次短消息和一次长响应，观察报告与画面。</li>
-</ol></main></div>
-<footer class="guide-footer"><span lang="en">JIAYU STUDIO</span></footer>
-</body></html>
+</ol></main></div><footer>JIAYU STUDIO　 ·　 Dora Hub Public 4.0</footer></body></html>

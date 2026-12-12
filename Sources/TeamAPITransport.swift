@@ -1,6 +1,31 @@
 import Foundation
 import Network
 
+private struct ExternalConversationRecovery {
+    static let limit = 2
+    let provider: TeamAPIProvider
+
+    var enabled: Bool { provider == .juapi || provider == .cehwa }
+
+    func delay(after failure: UpstreamFailure, retries: Int) -> TimeInterval? {
+        guard enabled, retries < Self.limit, !failure.limited, !failure.reportsUsage else { return nil }
+        let upstreamUnavailable = failure.upstreamHTTPStatus.map { [502, 503, 504].contains($0) } == true
+        guard failure.safeToReconnect || upstreamUnavailable else { return nil }
+        let wait = max(0, failure.upstreamRetryAfter?.timeIntervalSinceNow ?? 0)
+        guard wait <= 15 else { return nil }
+        return max(wait, retries == 0 ? 1 : 3) + Double.random(in: 0...0.25)
+    }
+
+    func reason(_ failure: UpstreamFailure) -> String {
+        if let code = failure.transportErrorCode {
+            if failure.safeToReconnect { return "请求尚未发送（网络错误 \(code)）" }
+            return "本机未收到上游 HTTP 回执（网络错误 \(code)）"
+        }
+        if let status = failure.upstreamHTTPStatus, status != 200 { return "上游返回 HTTP \(status)" }
+        return "未收到完整的模型回执"
+    }
+}
+
 extension Bridge {
     func externalAPI(_ connection: NWConnection, original: [String: Any], suffix: String, headers: [String: String],
                requested: String, provider: TeamAPIProvider, entry: TeamAPIModelDirectory.Entry,
@@ -46,6 +71,14 @@ extension Bridge {
             fail(connection, message: message)
         }
 
+        func canContinue() -> Bool {
+            if reviewConnectionOpen(connection) { return true }
+            event.phase = "canceled"
+            event.reason = "客户端已结束请求"
+            self.journal.record(event)
+            return false
+        }
+
         let home = authFile?.deletingLastPathComponent() ?? libraryRoot
         guard let conversation, UUID(uuidString: conversation) != nil else {
             stop(label + " 请求缺少可核对的本地对话 ID。"); return
@@ -54,6 +87,7 @@ extension Bridge {
         if sideOnly { try? FileManager.default.createDirectory(at: destination.root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
         let chat = provider.usesChat(entry)
         let stepPlan = provider.stepPlan(libraryRoot)
+        let connectionRecovery = ExternalConversationRecovery(provider: provider)
         let directM4 = provider.directMiniMaxM4(entry, root: libraryRoot)
         do {
             let prepared = try prepareOfficialHandoff(original, conversation: conversation, home: home)
@@ -115,7 +149,8 @@ extension Bridge {
             var namespacedTool: MappedTool?
             if chat {
                 let converted = try chatRequest(body, acceptsVideo: entry.inputs?.contains("video") == true,
-                                                acceptsOriginalImageDetail: !stepPlan && !directM4)
+                                                acceptsOriginalImageDetail: !stepPlan && !directM4,
+                                                separatesToolImages: provider == .juapi)
                 body = converted.0
                 mapping = converted.1
                 body["verbosity"] = nil
@@ -141,7 +176,15 @@ extension Bridge {
                 event.reasoningEffort = gatewayEffort(body)
                 self.journal.record(event)
             }
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let encoding: JSONSerialization.WritingOptions = provider == .juapi ? .withoutEscapingSlashes : []
+            request.httpBody = try JSONSerialization.data(withJSONObject: body, options: encoding)
+            if connectionRecovery.enabled, !gatewayMode {
+                // Native Codex sends one request and keeps the connection open until the reply.
+                // Listen for EOF during backoff, when nothing is being written to the socket.
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { _, _, complete, error in
+                    if complete || error != nil { connection.cancel() }
+                }
+            }
             let ticket = provider == .cehwa && !gatewayMode ? try self.countedSubmissions.begin(
                 conversation: conversation, turn: event.turnID.flatMap { $0.isEmpty ? nil : $0 },
                 model: model, operation: suffix, input: original["input"] ?? NSNull()) : nil
@@ -163,6 +206,17 @@ extension Bridge {
                 self.reply(connection, code: code, content: try! JSONSerialization.data(withJSONObject: error))
             }
             func failureMessage(_ failure: UpstreamFailure) -> String {
+                if provider == .juapi, !failure.limited, [400, 413].contains(failure.code) {
+                    if let problem = failure.requestProblem { return label + " " + problem.notice }
+                    if let correction = failure.juapiCorrection {
+                        return label + " 拒绝参数 \(correction.field)（HTTP 400）。"
+                    }
+                    return label + " 拒绝了本轮请求（HTTP \(failure.code)），上游未提供可识别的原因。原对话已保留。"
+                }
+                if connectionRecovery.enabled, !failure.limited,
+                   [502, 503, 504].contains(failure.code) {
+                    return label + " " + connectionRecovery.reason(failure) + "。原对话已保留，可以继续。"
+                }
                 if stepPlan, !failure.limited, failure.code == 200 {
                     return label + " 未收到有效的模型响应：" + failure.reason
                 }
@@ -215,7 +269,7 @@ extension Bridge {
                 }
                 _ = ResponseForwarder(connection: connection, request: next, usage: second, operation: operation,
                     chatModel: model, mapping: mapping, wantsStream: original["stream"] as? Bool ?? false,
-                    audit: audit, inspectChat: { response, reason in
+                    directAPI: true, audit: audit, inspectChat: { response, reason in
                         if second.hasToolCalls { return true }
                         if plan == nil, reason == "stop", StepTaskRecovery.plan(response, finish: reason) == nil,
                            (response["output"] as? [[String: Any]])?.contains(where: { $0["type"] as? String == "message" }) == true {
@@ -251,14 +305,40 @@ extension Bridge {
                 usage.onFinalResponse = memory.map { turn in { turn.deliveredResponse($0) } }
                 usage.onText = { [self] delta in journal.output(delta, eventID: outputID, threadID: outputThread) }
                 Task {
-                    let session = URLSession(configuration: .ephemeral, delegate: RejectRedirect(), delegateQueue: nil)
+                    let session = URLSession(configuration: externalAPISessionConfiguration(), delegate: RejectRedirect(), delegateQueue: nil)
                     defer { session.invalidateAndCancel() }
+                    connection.stateUpdateHandler = { state in
+                        if case .cancelled = state { session.invalidateAndCancel() }
+                        if case .failed = state { session.invalidateAndCancel() }
+                    }
                     do {
-                        let (data, response) = try await session.data(for: request)
-                        let code = (response as? HTTPURLResponse)?.statusCode ?? 502
+                        var upstream = try await session.data(for: request)
+                        func classify(_ http: HTTPURLResponse, data: Data) -> UpstreamFailure {
+                            let failure = UpstreamFailure.response(code: http.statusCode, data: data,
+                                retryAfter: http.value(forHTTPHeaderField: "Retry-After"),
+                                juapiResponse: provider == .juapi ? http : nil, juapiCredential: endpoint.key)
+                            if let diagnostic = failure.juapiDiagnostic { event.juapiDiagnostic = diagnostic }
+                            return failure
+                        }
+                        for retries in 0..<ExternalConversationRecovery.limit {
+                            guard connectionRecovery.enabled,
+                                  let http = upstream.1 as? HTTPURLResponse,
+                                  [502, 503, 504].contains(http.statusCode) else { break }
+                            let failure = classify(http, data: upstream.0)
+                            guard let delay = connectionRecovery.delay(after: failure, retries: retries) else { break }
+                            event.reason = label + " " + connectionRecovery.reason(failure) + "，正在重试摘要（\(retries + 1)/\(ExternalConversationRecovery.limit)）"
+                            self.journal.record(event)
+                            try await Task.sleep(for: .seconds(delay))
+                            guard canContinue() else { return }
+                            upstream = try await session.data(for: request)
+                        }
+                        let (data, response) = upstream
+                        let http = response as? HTTPURLResponse
+                        let code = http?.statusCode ?? 502
                         guard code == 200,
                               let raw = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                            stop(externalAPIFailure(label, code, data: data), code: code); return
+                            let failure = http.map { classify($0, data: data) } ?? .response(code: code, data: data)
+                            stop(failureMessage(failure), code: code); return
                         }
                         let object = chat ? try responsesObject(raw, model: model, mapping: mapping) : raw
                         usage.consume(object)
@@ -285,12 +365,15 @@ extension Bridge {
                         event.reason = label + " 摘要已保存在本机检查点"
                         self.journal.record(event)
                         self.reply(connection, code: 200, content: payload, sse: sse)
-                    } catch { stop(label + " 压缩连接中断。原对话保留。") }
+                    } catch {
+                        guard canContinue() else { return }
+                        stop(label + " 压缩连接中断。原对话保留。")
+                    }
                 }
                 return
             }
 
-            func forward(reconnects: Int) {
+            func forward(_ outbound: URLRequest, reconnects: Int, corrected: JuAPIRequestCorrection? = nil) {
                 let usage = ResponseUsage(recorder: UsageRecorder(paths: destination, model: model), conversation: conversation)
                 usage.onFinalResponse = memory.map { turn in { turn.deliveredResponse($0) } }
                 usage.onText = { [self] delta in journal.output(delta, eventID: outputID, threadID: outputThread) }
@@ -298,11 +381,12 @@ extension Bridge {
                     event.estimatedOutputTokens = count
                     self.journal.record(event)
                 }
-                _ = ResponseForwarder(connection: connection, request: request, usage: usage, operation: operation,
+                _ = ResponseForwarder(connection: connection, request: outbound, usage: usage, operation: operation,
                     chatModel: chat ? model : nil, mapping: mapping, namespacedTool: namespacedTool,
                     wantsStream: original["stream"] as? Bool ?? false, terminalInterruption: provider == .cehwa,
                     allowUnspecifiedChatFinish: provider == .juapi,
-                    recordsUnsentFailure: !stepPlan || gatewayMode, audit: audit, inspectChat: stepTools ? { response, finish in
+                    recordsUnsentFailure: (!stepPlan && !connectionRecovery.enabled) || gatewayMode,
+                    directAPI: true, diagnosesJuAPIErrors: provider == .juapi, audit: audit, inspectChat: stepTools ? { response, finish in
                         guard canRecoverPlan, let plan = StepTaskRecovery.plan(response, finish: finish) else { return true }
                         usage.finish(http: 200, error: false)
                         recover(plan: plan, argumentError: nil, first: usage.usage.flatMap(TokenUsage.init))
@@ -316,6 +400,28 @@ extension Bridge {
                         }
                     } : nil,
                     onFailure: { failure in
+                        if let diagnostic = failure.juapiDiagnostic { event.juapiDiagnostic = diagnostic }
+                        if provider == .juapi, corrected == nil, !failure.limited, !failure.reportsUsage,
+                           let correction = failure.juapiCorrection, let fixed = correction.apply(to: body, chat: chat),
+                           let encoded = try? JSONSerialization.data(withJSONObject: fixed, options: encoding) {
+                            guard canContinue() else { return }
+                            var next = outbound
+                            next.httpBody = encoded
+                            if correction == .effort || correction == .effortResponses { event.reasoningEffort = nil }
+                            event.reason = label + " 正在兼容上游拒绝的参数 \(correction.field)（1/1）"
+                            self.journal.record(event)
+                            forward(next, reconnects: reconnects, corrected: correction)
+                            return
+                        }
+                        if let delay = connectionRecovery.delay(after: failure, retries: reconnects) {
+                            event.reason = label + " " + connectionRecovery.reason(failure) + "，正在同线路恢复（\(reconnects + 1)/\(ExternalConversationRecovery.limit)）"
+                            self.journal.record(event)
+                            DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
+                                guard canContinue() else { return }
+                                forward(outbound, reconnects: reconnects + 1, corrected: corrected)
+                            }
+                            return
+                        }
                         if let gatewayFallback {
                             event.phase = "failed"; event.http = failure.code
                             event.reason = "网关节点未能开始回传"
@@ -328,7 +434,7 @@ extension Bridge {
                             DispatchQueue.global().asyncAfter(deadline: .now() + (reconnects == 0 ? 0.45 : 1.2)) {
                                 switch connection.state {
                                 case .cancelled, .failed: return
-                                default: forward(reconnects: reconnects + 1)
+                                default: forward(outbound, reconnects: reconnects + 1, corrected: corrected)
                                 }
                             }
                             return
@@ -347,10 +453,12 @@ extension Bridge {
                         event.phase = failed ? "interrupted" : "completed"
                         event.http = code; event.tokens = tokens
                         if failed { event.reason = label + " 输出中断，请在原对话继续。" }
+                        else if let corrected { event.reason = label + " 已兼容参数 \(corrected.field) 并完成回传" }
+                        else if reconnects > 0 && connectionRecovery.enabled { event.reason = label + " 同线路恢复成功（重试 \(reconnects) 次）" }
                         self.journal.record(event)
                     })
             }
-            forward(reconnects: 0)
+            forward(request, reconnects: 0)
         } catch {
             stop((error as? AppFailure)?.message ?? label + " 凭据或请求格式暂不可用。")
         }

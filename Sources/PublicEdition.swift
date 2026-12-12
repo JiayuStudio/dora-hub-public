@@ -2,6 +2,7 @@ import Foundation
 import Darwin
 
 enum PublicEdition {
+    static let version = "4.0.0"
     // Resolve the real user's support directory once. Children receive an isolated HOME.
     static let library: URL = {
         if let path = ProcessInfo.processInfo.environment["DORA_PUBLIC_FIXTURE_ROOT"] {

@@ -1,7 +1,13 @@
 import Foundation
 import CryptoKit
 
-struct RouteEvent: Codable, Identifiable {
+struct JuAPIErrorDiagnostic: Codable, Equatable {
+    let code: String?
+    let param: String?
+    let requestID: String?
+}
+
+struct RouteEvent: Codable, Identifiable, Equatable {
     var id = UUID().uuidString
     var at = Date()
     var requestedModel: String
@@ -28,6 +34,7 @@ struct RouteEvent: Codable, Identifiable {
     var billing: String? = nil
     var openedAt: Date? = nil
     var startedAt: Date? = nil
+    var juapiDiagnostic: JuAPIErrorDiagnostic? = nil
 
     var shortTask: String {
         if model == "codex-auto-review" || operation.contains("审核") { return "审核" }
@@ -94,7 +101,7 @@ final class TurnRoutes: @unchecked Sendable {
     }
 }
 
-struct RouteSnapshot: Codable {
+struct RouteSnapshot: Codable, Equatable {
     var version = "0.6.4"
     var teamVersion: String?
     var teamBuild: String?
@@ -116,13 +123,52 @@ func teamRouteStatusFile(_ root: URL, port: Int) -> URL {
     root.appendingPathComponent("route-status-\(port).json")
 }
 
+// Atomic writers replace the inode even if two updates have the same size.
+struct RouteFileStamp: Equatable {
+    let inode: UInt64
+    let date: Date
+    let size: UInt64
+
+    init?(_ file: URL) {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
+              let inode = attributes[.systemFileNumber] as? NSNumber,
+              let date = attributes[.modificationDate] as? Date,
+              let size = attributes[.size] as? NSNumber else { return nil }
+        self.inode = inode.uint64Value
+        self.date = date
+        self.size = size.uint64Value
+    }
+}
+
+// Multiple panels sample the same journal. Cache only successful decodes, keyed by absolute path.
+private final class RouteSnapshotCache: @unchecked Sendable {
+    static let shared = RouteSnapshotCache()
+    private let lock = NSLock()
+    private var entries: [URL: (RouteFileStamp, RouteSnapshot)] = [:]
+
+    func read(_ file: URL) -> RouteSnapshot? {
+        guard let stamp = RouteFileStamp(file) else { return nil }
+        lock.lock()
+        let cached = entries[file]
+        lock.unlock()
+        if let cached, cached.0 == stamp { return cached.1 }
+        guard let data = try? Data(contentsOf: file),
+              let value = try? JSONDecoder().decode(RouteSnapshot.self, from: data) else { return nil }
+        if stamp == RouteFileStamp(file) {
+            lock.lock()
+            if entries.count >= 8 && entries[file] == nil { entries.removeAll(keepingCapacity: true) }
+            entries[file] = (stamp, value)
+            lock.unlock()
+        }
+        return value
+    }
+}
+
 func readTeamRouteSnapshot(_ root: URL, port: Int, profile: String = officialMultiProfile) -> RouteSnapshot? {
     let files = [teamRouteStatusFile(root, port: port), root.appendingPathComponent("route-status.json")]
-    return files.compactMap { file -> RouteSnapshot? in
-        guard let data = try? Data(contentsOf: file), let value = try? JSONDecoder().decode(RouteSnapshot.self, from: data),
-              value.port == port, value.profile == profile else { return nil }
-        return value
-    }.max { $0.updatedAt < $1.updatedAt }
+    return files.compactMap { RouteSnapshotCache.shared.read($0) }
+        .filter { $0.port == port && $0.profile == profile }
+        .max { $0.updatedAt < $1.updatedAt }
 }
 
 // Only request metadata and token counts are persisted. No prompts, output or credentials.
@@ -183,7 +229,15 @@ final class RouteJournal: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         work(&snapshot); snapshot.updatedAt = Date()
         if Date() >= outputLease { liveOutputs.removeAll() }
-        snapshot.events = Array(snapshot.events.suffix(100))
+        // The history budget never evicts live tasks. The launcher relies on this to defer upgrades.
+        while snapshot.events.count > 100 {
+            let finished = snapshot.events.indices.filter {
+                let phase = snapshot.events[$0].phase
+                return phase != "connecting" && phase != "streaming"
+            }
+            guard let oldest = finished.min(by: { snapshot.events[$0].at < snapshot.events[$1].at }) else { break }
+            snapshot.events.remove(at: oldest)
+        }
         if let file, let data = try? JSONEncoder().encode(snapshot) { try? privateWrite(data, to: file) }
     }
     func record(_ event: RouteEvent) {

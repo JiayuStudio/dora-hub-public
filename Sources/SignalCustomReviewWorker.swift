@@ -110,7 +110,7 @@ enum SignalCustomReviewWorker {
                 }
                 var request = service.request
                 request.timeoutInterval = Double(timeout)
-                let configuration = URLSessionConfiguration.ephemeral
+                let configuration = externalAPISessionConfiguration()
                 configuration.timeoutIntervalForResource = Double(timeout)
                 let session = URLSession(configuration: configuration, delegate: RejectRedirect(), delegateQueue: nil)
                 defer { session.invalidateAndCancel() }
