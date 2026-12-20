@@ -147,3 +147,9 @@ python3 Scripts/distribute.py /tmp/DoraHubPublic-source.zip
 反馈可附 Dora Hub 和 macOS 版本、受影响的侧边栏入口、复现步骤以及脱敏后的回执。[提交 Issue](https://github.com/JiayuStudio/dora-hub-public/issues/new)
 
 第三方代码、商标和本项目的授权信息见 [第三方组件与授权说明](THIRD_PARTY.md)。
+
+## 后续版本许可 / License for future releases
+
+自下一正式版本起，JIAYU STUDIO 拥有且有权授权的原创部分，默认采用 [MIT + NO CLAUDE License（MITNC-1.0）](https://github.com/the-shop/mitnc/blob/main/LICENSE)。实际适用范围以各版本随附的许可文件和权利声明为准。此前已发布版本的许可不变，第三方材料继续适用各自的许可。本公告本身不改变当前版本的许可。
+
+Starting with the next formal release, original material that JIAYU STUDIO owns and is authorized to license will default to [MITNC-1.0](https://github.com/the-shop/mitnc/blob/main/LICENSE). The license and notices shipped with each release define its scope. Prior releases and third-party material retain their existing licenses. This notice does not relicense the current version.
